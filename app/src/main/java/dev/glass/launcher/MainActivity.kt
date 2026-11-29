@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity(), WidgetRequester {
      * geçerken içerik solar; kart yalnızca duvar kâğıdı olarak kalır. Dönüşte iOS gibi büyüyerek gelir.
      */
     private var homeHidden by mutableStateOf(false)
+    /** Son kullanılanlardan dönüşte gizleme anında kalkar (tek hareketi HomeScreen oynatır). */
+    private var snapShow by mutableStateOf(false)
     /** Canlı duvar kâğıdı ekrandan alınırken launcher içeriği bir anlık tamamen gizlenir. */
     private var capturingWallpaper by mutableStateOf(false)
 
@@ -152,6 +154,7 @@ class MainActivity : ComponentActivity(), WidgetRequester {
                 val hide by androidx.compose.animation.core.animateFloatAsState(
                     if (homeHidden) 1f else 0f,
                     if (homeHidden) androidx.compose.animation.core.tween(110)
+                    else if (snapShow) androidx.compose.animation.core.snap()
                     else androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 380f),
                     label = "homeHide",
                 )
@@ -224,6 +227,10 @@ class MainActivity : ComponentActivity(), WidgetRequester {
         // Kilit yoksa (veya USER_PRESENT kaçtıysa) simgeler gizli kalmasın.
         if (getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true) dev.glass.launcher.ui.UnlockAnim.play()
         runCatching { window.addOnFrameMetricsAvailableListener(dev.glass.launcher.ui.FrameStats.listener, metricsHandler) }
+        // Son kullanılanlar ekranından dönüş: Honor'un kart animasyonundan sonra tek bir netleşme hareketi.
+        val fromRecents = dev.glass.launcher.RecentsTracker.consumeFromRecents() || (homeHidden && !LaunchTracker.recent())
+        snapShow = fromRecents
+        if (fromRecents) dev.glass.launcher.ui.RecentsReturn.mark()
         homeHidden = false
         coveredByApp = false
         // Sistem çağrıları (bazıları yavaş: duvar kâğıdı renk hesabı) ana iş parçacığını meşgul etmesin;

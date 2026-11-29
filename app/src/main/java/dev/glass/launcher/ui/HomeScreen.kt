@@ -374,8 +374,18 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
+    // Son kullanılanlardan dönüş: ana ekran %6 büyük, bulanık ve saydamdan ≈0,3 sn'de yerine oturur (Honor gibi).
+    val recentsIn = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(resumeTick) {
         if (resumeTick == 0) return@LaunchedEffect
+        if (RecentsReturn.consume()) {
+            // Uygulamadan dönüş kartı oynatılmaz (Honor'un kart animasyonu zaten oynadı).
+            vm.consumeLastLaunch()
+            if (!settingsNow.appTransitions) return@LaunchedEffect
+            recentsIn.snapTo(0f)
+            recentsIn.animateTo(1f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+            return@LaunchedEffect
+        }
         val rec = vm.consumeLastLaunch() ?: return@LaunchedEffect
         if (!settingsNow.appTransitions || rootSize.width == 0) return@LaunchedEffect
         val app = vm.appsByKey.value[rec.key] ?: return@LaunchedEffect
@@ -899,6 +909,8 @@ fun HomeScreen(
                     // Son uygulamalar ekranına geçerken simgeler solup hafifçe küçülür; duvar kâğıdı yerinde kalır.
                     val h = homeHide()
                     if (h > 0f) { k *= 1f - 0.06f * h; alpha = 1f - h }
+                    val ri = recentsIn.value
+                    if (ri < 1f) { k *= 1f + 0.06f * (1f - ri); alpha *= (ri * 1.8f).coerceIn(0f, 1f) }
                     // Kilit açılışı (iOS 26): ana ekran tek parça %12 büyükten yerine oturur, hızla belirir.
                     val un = unlockAnim.value
                     if (un < 1f) { k *= 1f + 0.12f * (1f - un); alpha *= (un * 2.2f).coerceIn(0f, 1f) }
@@ -912,7 +924,7 @@ fun HomeScreen(
                         alpha *= 1f - 0.35f * pv.coerceAtMost(1f)
                     }
                 }
-                .downsampledBlur({ blurAmount }, { blurPxMax * blurBoost })
+                .downsampledBlur({ maxOf(blurAmount, (1f - recentsIn.value) * 0.7f) }, { blurPxMax * blurBoost })
                 .onPlaced { homeAnchor.coords = it }
         ) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPageAnchor provides homeAnchor) {
@@ -1670,4 +1682,11 @@ private fun GlassSetupCard(problem: Int, strength: Float, modifier: Modifier, on
             }
         }
     }
+}
+
+/** MainActivity → HomeScreen: bu öne gelişin son kullanılanlar ekranından olduğu (bir kez okunur). */
+object RecentsReturn {
+    @Volatile private var pending = false
+    fun mark() { pending = true }
+    fun consume(): Boolean = pending.also { pending = false }
 }

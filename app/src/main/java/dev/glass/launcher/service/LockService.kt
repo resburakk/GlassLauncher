@@ -24,6 +24,7 @@ class LockService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
         if (pkg.contains("systemui", ignoreCase = true)) HeadsUpHider.onSystemUiEvent()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) dev.glass.launcher.RecentsTracker.windowChanged(pkg, packageName)
     }
     override fun onInterrupt() = Unit
 
