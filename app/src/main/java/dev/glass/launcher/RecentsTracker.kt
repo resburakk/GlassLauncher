@@ -34,11 +34,17 @@ object RecentsTracker {
 
     /** Launcher öne gelirken çağrılır: hemen önceki pencere son kullanılanlar ekranıysa true (bir kez). */
     fun consumeFromRecents(): Boolean {
-        val p = lastPkg ?: return false
+        val p = lastPkg
         val rp = recentsPkg
-        val hit = if (rp != null) p == rp else p.contains("launcher", ignoreCase = true)
-        val fresh = SystemClock.uptimeMillis() - lastAt < 15_000L
+        val hit = p != null && (if (rp != null) p == rp else p.contains("launcher", ignoreCase = true))
+        val age = SystemClock.uptimeMillis() - lastAt
+        val fresh = age < 15_000L
+        lastDiag = "önceki pencere: ${p ?: "bilinmiyor (erişilebilirlik olayı gelmedi)"}" +
+            (if (p != null) " (${age} ms önce)" else "") + ", son kullanılanlar sağlayıcısı: ${rp ?: "?"}"
         lastPkg = null
         return hit && fresh
     }
+
+    /** Tanı (Ayarlar > Performans): son dönüşte görülen önceki pencere. */
+    @Volatile var lastDiag: String = ""
 }

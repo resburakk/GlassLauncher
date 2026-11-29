@@ -376,6 +376,15 @@ fun HomeScreen(
     }
     // Son kullanılanlardan dönüş: ana ekran %6 büyük, bulanık ve saydamdan ≈0,3 sn'de yerine oturur (Honor gibi).
     val recentsIn = remember { androidx.compose.animation.core.Animatable(1f) }
+    // Tanı: ana ekrana dönüşün ilk ≈0,9 sn'sindeki kare aralıkları (Ayarlar > Performans).
+    var measureReturn by remember { mutableStateOf(false) }
+    LaunchedEffect(resumeTick) {
+        if (resumeTick == 0) return@LaunchedEffect
+        measureReturn = true
+        kotlinx.coroutines.delay(900)
+        measureReturn = false
+    }
+    MeasureFrames(measureReturn, "Son ana ekrana dönüş (${ReturnDiag.text()})")
     LaunchedEffect(resumeTick) {
         if (resumeTick == 0) return@LaunchedEffect
         if (RecentsReturn.consume()) {
@@ -1689,4 +1698,13 @@ object RecentsReturn {
     @Volatile private var pending = false
     fun mark() { pending = true }
     fun consume(): Boolean = pending.also { pending = false }
+}
+
+/** Tanı: son ana ekrana dönüşün kaynağı ve launcher'ın dönüşte harcadığı süre. */
+object ReturnDiag {
+    @Volatile var source = "?"
+    @Volatile var onStart = ""
+    @Volatile var onResume = ""
+    fun text(): String = listOf("kaynak: $source", dev.glass.launcher.RecentsTracker.lastDiag, onStart, onResume)
+        .filter { it.isNotBlank() }.joinToString("; ")
 }

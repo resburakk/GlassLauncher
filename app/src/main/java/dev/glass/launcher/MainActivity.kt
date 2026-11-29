@@ -174,10 +174,14 @@ class MainActivity : ComponentActivity(), WidgetRequester {
     }
 
     override fun onStart() {
+        val t0 = android.os.SystemClock.uptimeMillis()
         super.onStart()
         wallpaperManager.addOnColorsChangedListener(colorsListener, Handler(Looper.getMainLooper()))
+        val t1 = android.os.SystemClock.uptimeMillis()
         widgetHost.startListening()
+        val t2 = android.os.SystemClock.uptimeMillis()
         vm.pruneWidgets(pending?.id)
+        dev.glass.launcher.ui.ReturnDiag.onStart = "onStart ${android.os.SystemClock.uptimeMillis() - t0} ms (widget dinleme ${t2 - t1} ms)"
     }
 
     override fun onStop() {
@@ -215,6 +219,7 @@ class MainActivity : ComponentActivity(), WidgetRequester {
     }
 
     override fun onResume() {
+        val tr0 = android.os.SystemClock.uptimeMillis()
         // Ana ekrana dönünce yön ayarı yeniden uygulanır (yatay bir uygulamadan dönünce ana ekran yatay kalmasın).
         requestedOrientation = if (vm.settings.value.allowRotation) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -231,6 +236,7 @@ class MainActivity : ComponentActivity(), WidgetRequester {
         val fromRecents = dev.glass.launcher.RecentsTracker.consumeFromRecents() || (homeHidden && !LaunchTracker.recent())
         snapShow = fromRecents
         if (fromRecents) dev.glass.launcher.ui.RecentsReturn.mark()
+        dev.glass.launcher.ui.ReturnDiag.source = if (fromRecents) "son kullanılanlar" else "uygulama/diğer"
         homeHidden = false
         coveredByApp = false
         // Sistem çağrıları (bazıları yavaş: duvar kâğıdı renk hesabı) ana iş parçacığını meşgul etmesin;
@@ -250,6 +256,7 @@ class MainActivity : ComponentActivity(), WidgetRequester {
             }
         }
         vm.syncSystemWallpaper()
+        dev.glass.launcher.ui.ReturnDiag.onResume = "onResume ${android.os.SystemClock.uptimeMillis() - tr0} ms"
     }
 
     private val bg = java.util.concurrent.Executors.newSingleThreadExecutor()

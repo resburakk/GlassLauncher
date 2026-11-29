@@ -69,7 +69,9 @@ object FrameStats {
             "(kare arası ${"%.1f".format(median)} ms). Takılan kare: $late (%${(late * 100 / ms.size)}), " +
             "en uzun ${"%.0f".format(worst)} ms. Ekranın bildirdiği hız: ${refresh.toInt()} Hz." + breakdown(expected)
         // Her türün (ana ekran, arşiv, widget sayfası) son ölçümü ayrı tutulur; en yenisi en üstte.
-        synchronized(results) { results.remove(label); results[label] = one; text = results.values.reversed().joinToString("\n\n") }
+        // Anahtar parantezden önceki başlık: ek tanı bilgisi değişse de aynı türün eski ölçümünün yerine geçer.
+        val key = label.substringBefore(" (")
+        synchronized(results) { results.remove(key); results[key] = one; text = results.values.reversed().joinToString("\n\n") }
     }
     private val results = LinkedHashMap<String, String>()
 }
