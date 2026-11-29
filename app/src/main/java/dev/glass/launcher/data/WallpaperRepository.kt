@@ -15,7 +15,19 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Bulanık duvar kâğıdı kopyası ve orijinal görselin boyutu (ekrana yerleşim hesabı için). */
-class Blurred(val image: ImageBitmap, val srcW: Int, val srcH: Int) {
+class Blurred(src: ImageBitmap, val srcW: Int, val srcH: Int) {
+    /**
+     * Ekran kartı belleğinde duran (HARDWARE) kopya. Launcher arka plana geçince sistem ekran kartındaki dokuları
+     * siliyor; sıradan bitmap'ler ana ekrana dönüşün ilk karesinde yeniden yükleniyordu (ölçüm: tek karede çizim
+     * 50 ms, ekran kartı 36 ms → son kullanılanlardan dönüşte takılma). HARDWARE bitmap zaten ekran kartında
+     * olduğundan yeniden yüklenmez. Dönüştürülemezse (eski sürüm/bellek) özgün bitmap kullanılır.
+     */
+    val image: ImageBitmap = runCatching {
+        val b = src.asAndroidBitmap()
+        if (b.config == android.graphics.Bitmap.Config.HARDWARE) src
+        else b.copy(android.graphics.Bitmap.Config.HARDWARE, false)?.asImageBitmap() ?: src
+    }.getOrDefault(src)
+
     /** Kırılma (mercek) gölgelendiricisine girdi olarak verilen doku; kenarlarda kenar pikseli uzatılır. */
     val shader: android.graphics.BitmapShader by lazy {
         android.graphics.BitmapShader(
