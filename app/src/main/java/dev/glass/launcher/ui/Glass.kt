@@ -179,6 +179,8 @@ class GlassHole(
     val lensRadius: Float = -1f,
     /** Arka planın renk korunarak aydınlatılması (Honor klasör camı: ≈1,36). 1 = değişmez. */
     val gain: Float = 1f,
+    /** Kenar kırılma bandı (camın kendi çiziminde kullanılanla aynı olmalı; yoksa kayma bitince mercek değişiyordu). */
+    val edgeFraction: Float = GlassLens.edgeFrac,
 )
 
 /** Bir sayfanın cam arkalarını sayfa [dx] kadar kaymışken çizer. [rootOffset]: çizim alanının kökteki sol üst köşesi. */
@@ -196,6 +198,7 @@ fun DrawScope.drawPageGlassHoles(anchor: PageAnchor, dx: Float, rootOffset: Offs
                     else drawBackdrop(
                         h.bd, h.rootW, h.rootH, rootOffset + Offset(left, top), h.lens, h.refr, h.soft, h.clear || h.ios,
                         area = Size(h.rect.width, h.rect.height), ios = h.ios, lensRadius = h.lensRadius, gain = h.gain,
+                        edgeFraction = h.edgeFraction,
                     )
                 }
             }
@@ -460,7 +463,7 @@ fun Modifier.liquidGlass(
                     val clipR = runCatching { pc.localBoundingBoxOf(c, clipBounds = true) }.getOrDefault(r)
                     val old = pageAnchor.holes[holeKey]
                     if (old == null || old.rect != r || old.clip != clipR || old.bd !== bd || old.refr != refr || old.clear != clear ||
-                        old.soft != softPx || old.gain != gain || old.rootW != look.rootW || old.rootH != look.rootH
+                        old.soft != softPx || old.gain != gain || old.edgeFraction != (edgeFraction ?: st.glassEdgeWidth) || old.rootW != look.rootW || old.rootH != look.rootH
                     ) {
                         // Arşiv / widget sayfası kayarken alan her karede değişir ama boyutu aynı kalır: şekil ve köşe
                         // yarıçapı yeniden hesaplanmaz (önceden şekil her karede her cam için baştan oluşturuluyordu).
@@ -472,7 +475,14 @@ fun Modifier.liquidGlass(
                             // Kayarken de tam cam (mercek + parlama): önceden sade çiziliyor, sayfa yerine oturunca
                             // mercek birden gelip kartlar aydınlanıyordu.
                             r, path, bd, lens, refr, softPx, clear, look.rootW, look.rootH, clipR, plain = false,
-                            ios = ios && refr > 0.01f && !honor, gain = gain, lensRadius = if (same) old!!.lensRadius else (shape as? SquircleShape)?.let { with(holeDensity) { it.radius.toPx() } } ?: outlineRadius(outline!!),
+                            ios = ios && refr > 0.01f && !honor, gain = gain,
+                            // Camın kendi çizimiyle birebir aynı: kenar bandı ayardan, köşe yarıçapı yalnızca iOS merceğinde.
+                            // Önceden kayarken varsayılan bant (0,6) ve şekil yarıçapı kullanılıyor, sayfa durunca camın
+                            // kendi merceği (ayardaki bant, farklı köşe) devreye girip cam "sonradan geliyor" gibi değişiyordu.
+                            edgeFraction = edgeFraction ?: st.glassEdgeWidth,
+                            lensRadius = if (!(ios && refr > 0.01f && !honor)) -1f
+                                else if (same && old!!.lensRadius >= 0f) old.lensRadius
+                                else (shape as? SquircleShape)?.let { with(holeDensity) { it.radius.toPx() } } ?: outlineRadius(outline ?: shape.createOutline(r.size, holeDir, holeDensity)),
                         )
                     }
                 }
