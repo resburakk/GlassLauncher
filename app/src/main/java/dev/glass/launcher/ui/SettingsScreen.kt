@@ -1995,13 +1995,14 @@ private fun RecentsTestGroup() {
                     val err = dev.glass.launcher.recents.RecentTasks.lastError
                     result = "${list.size} görev (${dt} ms): " + list.joinToString { it.label } +
                         "\nGörüntü: ${imgs.count { it.second != null }}/${imgs.size}" +
+                        (if (dev.glass.launcher.recents.RecentTasks.snapMethod.isNotBlank()) " (${dev.glass.launcher.recents.RecentTasks.snapMethod})" else "") +
                         (if (err.isNotBlank()) "\nHata: $err" else "")
                 }
             }
         }
         if (result.isNotBlank()) {
             RowDivider()
-            Text(result, color = Fg, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(result, color = Fg, fontSize = 14.sp, modifier = Modifier.padding(16.dp)) }
         }
         if (shots.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

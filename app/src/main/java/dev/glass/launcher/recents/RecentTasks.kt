@@ -80,22 +80,71 @@ object RecentTasks {
         }.getOrElse { lastError = "liste: ${it.cause?.message ?: it.message}"; Log.w(TAG, lastError); emptyList() }
     }
 
-    /** Görevin son görüntüsü (sistemin son kullanılanlar için tuttuğu); alınamazsa null. */
-    fun snapshot(taskId: Int, lowRes: Boolean = false): Bitmap? {
-        val s = service() ?: return null
+    @Volatile private var wm: Any? = null
+    private fun windowService(): Any? {
+        wm?.let { return it }
         return runCatching {
-            val ms = method("getTaskSnapshot")
-            val m = ms.firstOrNull() ?: error("getTaskSnapshot yok")
-            val snap = when (m.parameterTypes.size) {
-                2 -> m.invoke(s, taskId, lowRes)
-                3 -> m.invoke(s, taskId, lowRes, true)
-                else -> error("getTaskSnapshot imzası: ${m.parameterTypes.size}")
-            } ?: return null
-            val hb = snap.javaClass.getMethod("getHardwareBuffer").invoke(snap) as? android.hardware.HardwareBuffer ?: return null
-            val cs = runCatching { snap.javaClass.getMethod("getColorSpace").invoke(snap) as? android.graphics.ColorSpace }.getOrNull()
-            Bitmap.wrapHardwareBuffer(hb, cs ?: android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-        }.getOrElse { lastError = "görüntü: ${it.cause?.message ?: it.message}"; Log.w(TAG, lastError); null }
+            exempt()
+            val raw: IBinder = rikka.shizuku.SystemServiceHelper.getSystemService("window") ?: error("window hizmeti yok")
+            Class.forName("android.view.IWindowManager\$Stub").getMethod("asInterface", IBinder::class.java)
+                .invoke(null, rikka.shizuku.ShizukuBinderWrapper(raw))
+        }.getOrNull().also { wm = it }
     }
+
+    /** Tanı: iki hizmette adında "napshot" geçen yöntemler ve parametre türleri. */
+    fun snapshotMethods(): String = listOfNotNull(service()?.let { "atm" to it }, windowService()?.let { "wm" to it })
+        .joinToString("; ") { (n, o) ->
+            n + ": " + o.javaClass.methods.filter { it.name.contains("napshot") }
+                .joinToString { m -> m.name + "(" + m.parameterTypes.joinToString(",") { it.simpleName } + ")" }
+        }
+
+    private fun bitmapOf(snap: Any?): Bitmap? {
+        snap ?: return null
+        val hb = runCatching { snap.javaClass.getMethod("getHardwareBuffer").invoke(snap) as? android.hardware.HardwareBuffer }.getOrNull() ?: return null
+        val cs = runCatching { snap.javaClass.getMethod("getColorSpace").invoke(snap) as? android.graphics.ColorSpace }.getOrNull()
+        return Bitmap.wrapHardwareBuffer(hb, cs ?: android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+    }
+
+    /** (int görev, boolean...) imzalı bir görüntü yöntemini çağırır; diğer parametreler false/0/null. */
+    private fun callSnap(target: Any, m: java.lang.reflect.Method, taskId: Int, lowRes: Boolean): Any? {
+        val p = m.parameterTypes
+        if (p.isEmpty() || p[0] != Int::class.javaPrimitiveType) return null
+        val args = arrayOfNulls<Any>(p.size)
+        args[0] = taskId
+        for (k in 1 until p.size) args[k] = when (p[k]) {
+            Boolean::class.javaPrimitiveType -> if (k == 1) lowRes else (m.name.startsWith("get")) // takeSnapshotIfNeeded = true
+            Int::class.javaPrimitiveType -> 0
+            Long::class.javaPrimitiveType -> 0L
+            else -> null
+        }
+        return m.invoke(target, *args)
+    }
+
+    /**
+     * Görevin son görüntüsü (sistemin son kullanılanlar için tuttuğu); alınamazsa null. Android 16 / MagicOS'ta
+     * IActivityTaskManager.getTaskSnapshot yok (telefonda denendi): adında "napshot" geçen yöntemler sırayla denenir.
+     */
+    fun snapshot(taskId: Int, lowRes: Boolean = false): Bitmap? {
+        val cands = buildList {
+            service()?.let { s -> s.javaClass.methods.filter { it.name == "getTaskSnapshot" }.forEach { add(s to it) } }
+            service()?.let { s -> s.javaClass.methods.filter { it.name == "takeTaskSnapshot" }.forEach { add(s to it) } }
+            windowService()?.let { w -> w.javaClass.methods.filter { it.name.contains("TaskSnapshot") }.forEach { add(w to it) } }
+            service()?.let { s -> s.javaClass.methods.filter { it.name.contains("napshot") && it.name != "getTaskSnapshot" && it.name != "takeTaskSnapshot" }.forEach { add(s to it) } }
+        }
+        val errs = ArrayList<String>()
+        for ((t, m) in cands) {
+            val b = runCatching { bitmapOf(callSnap(t, m, taskId, lowRes)) }
+                .onFailure { errs += m.name + ": " + (it.cause?.message ?: it.message) }.getOrNull()
+            if (b != null) { snapMethod = m.name + "(" + m.parameterTypes.size + ")"; return b }
+        }
+        lastError = "görüntü alınamadı. Denenen: " + (if (cands.isEmpty()) "yok" else cands.joinToString { it.second.name }) +
+            (if (errs.isNotEmpty()) ". Hatalar: " + errs.joinToString(" | ") else "") + ". Yöntemler: " + snapshotMethods()
+        Log.w(TAG, lastError)
+        return null
+    }
+
+    /** Tanı: görüntünün alındığı yöntem. */
+    @Volatile var snapMethod: String = ""
 
     /** Görevi kaldığı yerden öne getirir. */
     fun open(taskId: Int, options: android.os.Bundle? = null): Boolean {
