@@ -42,6 +42,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1213,6 +1215,7 @@ private fun PerformancePage(s: LauncherSettings, onChange: ((LauncherSettings) -
     Group("Kaydırma ölçümü") {
         Text(FrameStats.text, color = Fg, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
     }
+    RecentsTestGroup()
     Footer("Ana ekranda sayfa kaydırıp buraya dönün. 120 Hz ekranda akıcı kaydırmada ortalama 110–120 Hz ve az sayıda takılan kare görünmeli. Ortalama 60 Hz civarındaysa telefon launcher'ı 60 Hz'de çalıştırıyor demektir.")
 }
 
@@ -1967,4 +1970,54 @@ private fun PackRow(title: String, selected: Boolean, onClick: () -> Unit) {
         Text(title, color = Fg, fontSize = 17.sp, modifier = Modifier.weight(1f), maxLines = 1)
         if (selected) GlyphIcon(Glyph.Check, Blue, 18.dp)
     }
+}
+
+/** Deneme: Shizuku ile son kullanılan görevler ve görüntüleri alınabiliyor mu (kendi son kullanılanlar ekranı için). */
+@Composable
+private fun RecentsTestGroup() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var result by remember { mutableStateOf("") }
+    var shots by remember { mutableStateOf<List<Pair<dev.glass.launcher.recents.RecentTask, android.graphics.Bitmap?>>>(emptyList()) }
+    Group("Son kullanılanlar (deneme)") {
+        ActionRow("Dene") {
+            result = "Deneniyor…"
+            dev.glass.launcher.recents.RecentTasks.requestPermission { ok ->
+                if (!ok) { result = "Shizuku çalışmıyor ya da izin verilmedi."; return@requestPermission }
+                scope.launch {
+                    val t0 = android.os.SystemClock.uptimeMillis()
+                    val (list, imgs) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val l = dev.glass.launcher.recents.RecentTasks.list(ctx)
+                        l to l.take(4).map { it to dev.glass.launcher.recents.RecentTasks.snapshot(it.taskId) }
+                    }
+                    val dt = android.os.SystemClock.uptimeMillis() - t0
+                    shots = imgs
+                    val err = dev.glass.launcher.recents.RecentTasks.lastError
+                    result = "${list.size} görev (${dt} ms): " + list.joinToString { it.label } +
+                        "\nGörüntü: ${imgs.count { it.second != null }}/${imgs.size}" +
+                        (if (err.isNotBlank()) "\nHata: $err" else "")
+                }
+            }
+        }
+        if (result.isNotBlank()) {
+            RowDivider()
+            Text(result, color = Fg, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+        }
+        if (shots.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                shots.forEach { (t, b) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (b != null) androidx.compose.foundation.Image(
+                            b.asImageBitmap(), t.label,
+                            Modifier.fillMaxWidth().aspectRatio(0.46f).clip(RoundedCornerShape(10.dp))
+                                .clickable { dev.glass.launcher.recents.RecentTasks.open(t.taskId) },
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        ) else Box(Modifier.fillMaxWidth().aspectRatio(0.46f).background(Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(10.dp)))
+                        Text(t.label, color = Fg, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+    Footer("Kendi son kullanılanlar ekranımız için deneme. Shizuku çalışırken \"Dene\"ye bas: son açılan uygulamaların listesi ve ilk dördünün görüntüsü gelmeli. Bir görüntüye dokununca o uygulama kaldığı yerden açılmalı.")
 }

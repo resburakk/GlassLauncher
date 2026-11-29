@@ -83,6 +83,8 @@ dependencies {
     // Shizuku: kullanıcı açarsa, ek uygulama olmadan kendine WRITE_SECURE_SETTINGS izni vermek için.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Gizli sistem arayüzlerine (son kullanılan görevler) yansımayla erişim için.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
