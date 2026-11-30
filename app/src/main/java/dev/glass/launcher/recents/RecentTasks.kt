@@ -91,8 +91,28 @@ object RecentTasks {
         }.getOrNull().also { wm = it }
     }
 
-    /** Tanı: iki hizmette adında "napshot" geçen yöntemler ve parametre türleri. */
-    fun snapshotMethods(): String = listOfNotNull(service()?.let { "atm" to it }, windowService()?.let { "wm" to it })
+    @Volatile private var snapMgr: Any? = null
+
+    /**
+     * Android 16: görev görüntüleri ayrı bir arayüzden verilir (IActivityTaskManager.getTaskSnapshotManager()).
+     * Dönen nesnenin bağlantısı da Shizuku üzerinden (ADB yetkisiyle) sarılır; yoksa çağrı launcher yetkisiyle
+     * gider ve reddedilir.
+     */
+    private fun snapshotManager(): Any? {
+        snapMgr?.let { return it }
+        return runCatching {
+            val s = service() ?: return null
+            val m = s.javaClass.methods.firstOrNull { it.name == "getTaskSnapshotManager" } ?: return null
+            val mgr = m.invoke(s) ?: return null
+            val binder = mgr.javaClass.getMethod("asBinder").invoke(mgr) as IBinder
+            val desc = binder.interfaceDescriptor ?: error("arayüz adı yok")
+            Class.forName("$desc\$Stub").getMethod("asInterface", IBinder::class.java)
+                .invoke(null, rikka.shizuku.ShizukuBinderWrapper(binder))
+        }.onFailure { Log.w(TAG, "görüntü yöneticisi: ${it.cause?.message ?: it.message}") }.getOrNull().also { snapMgr = it }
+    }
+
+    /** Tanı: hizmetlerde adında "napshot" geçen yöntemler ve parametre türleri. */
+    fun snapshotMethods(): String = listOfNotNull(service()?.let { "atm" to it }, windowService()?.let { "wm" to it }, snapshotManager()?.let { "yönetici" to it })
         .joinToString("; ") { (n, o) ->
             n + ": " + o.javaClass.methods.filter { it.name.contains("napshot") }
                 .joinToString { m -> m.name + "(" + m.parameterTypes.joinToString(",") { it.simpleName } + ")" }
@@ -126,10 +146,18 @@ object RecentTasks {
      */
     fun snapshot(taskId: Int, lowRes: Boolean = false): Bitmap? {
         val cands = buildList {
+            // Android 16: ayrı görüntü yöneticisinin get/take…Snapshot yöntemleri (ilk parametre görev numarası).
+            snapshotManager()?.let { g ->
+                g.javaClass.methods.filter { (it.name.startsWith("get") || it.name.startsWith("take")) && it.name.contains("napshot") &&
+                    it.parameterTypes.firstOrNull() == Int::class.javaPrimitiveType }
+                    .sortedBy { if (it.name.startsWith("get")) 0 else 1 }
+                    .forEach { add(g to it) }
+            }
             service()?.let { s -> s.javaClass.methods.filter { it.name == "getTaskSnapshot" }.forEach { add(s to it) } }
             service()?.let { s -> s.javaClass.methods.filter { it.name == "takeTaskSnapshot" }.forEach { add(s to it) } }
-            windowService()?.let { w -> w.javaClass.methods.filter { it.name.contains("TaskSnapshot") }.forEach { add(w to it) } }
-            service()?.let { s -> s.javaClass.methods.filter { it.name.contains("napshot") && it.name != "getTaskSnapshot" && it.name != "takeTaskSnapshot" }.forEach { add(s to it) } }
+            windowService()?.let { w -> w.javaClass.methods.filter { it.name.contains("TaskSnapshot") && it.parameterTypes.firstOrNull() == Int::class.javaPrimitiveType }.forEach { add(w to it) } }
+            service()?.let { s -> s.javaClass.methods.filter { it.name.contains("napshot") && it.name != "getTaskSnapshot" && it.name != "takeTaskSnapshot" &&
+                it.parameterTypes.firstOrNull() == Int::class.javaPrimitiveType }.forEach { add(s to it) } }
         }
         val errs = ArrayList<String>()
         for ((t, m) in cands) {
