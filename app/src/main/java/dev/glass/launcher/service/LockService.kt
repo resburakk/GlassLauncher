@@ -57,7 +57,7 @@ class LockService : AccessibilityService() {
                 val info = s.serviceInfo ?: return
                 info.eventTypes = if (on) AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
                     AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                info.notificationTimeout = if (on) 0L else 1000L
+                info.notificationTimeout = 0L // son kullanılanlar yakalama: olay gecikmesiz gelmeli (1000 ms, Honor ekranını ≈0,7 sn gösteriyordu)
                 s.serviceInfo = info
             }
         }

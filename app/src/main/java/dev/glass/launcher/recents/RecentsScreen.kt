@@ -92,7 +92,7 @@ fun RecentsScreen(onClose: () -> Unit) {
         val list = withContext(Dispatchers.IO) { RecentTasks.list(ctx) }
         tasks.addAll(list)
         loaded = true
-        launch { enter.animateTo(1f, tween(320)) }
+        launch { enter.animateTo(1f, tween(220)) }
         launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 300f)) }
         // Görüntüler: önce görünen kartlar.
         withContext(Dispatchers.IO) {
