@@ -118,11 +118,39 @@ object RecentTasks {
                 .joinToString { m -> m.name + "(" + m.parameterTypes.joinToString(",") { it.simpleName } + ")" }
         }
 
+    /** Tanı: son görüntü çağrısının döndürdüğü şey. */
+    @Volatile private var lastReturn = ""
+
     private fun bitmapOf(snap: Any?): Bitmap? {
-        snap ?: return null
-        val hb = runCatching { snap.javaClass.getMethod("getHardwareBuffer").invoke(snap) as? android.hardware.HardwareBuffer }.getOrNull() ?: return null
-        val cs = runCatching { snap.javaClass.getMethod("getColorSpace").invoke(snap) as? android.graphics.ColorSpace }.getOrNull()
-        return Bitmap.wrapHardwareBuffer(hb, cs ?: android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+        if (snap == null) { lastReturn = "null"; return null }
+        val cls = snap.javaClass
+        // Arabellek: HardwareBuffer döndüren parametresiz bir yöntem ya da HardwareBuffer türünde bir alan.
+        val hb = runCatching {
+            cls.methods.firstOrNull { it.parameterTypes.isEmpty() && it.returnType == android.hardware.HardwareBuffer::class.java }
+                ?.invoke(snap) as? android.hardware.HardwareBuffer
+        }.getOrNull() ?: runCatching {
+            var c: Class<*>? = cls
+            var found: android.hardware.HardwareBuffer? = null
+            while (c != null && found == null) {
+                c.declaredFields.firstOrNull { it.type == android.hardware.HardwareBuffer::class.java }?.let { f ->
+                    f.isAccessible = true; found = f.get(snap) as? android.hardware.HardwareBuffer
+                }
+                c = c.superclass
+            }
+            found
+        }.getOrNull()
+        if (hb == null) {
+            lastReturn = cls.simpleName + " (arabellek yok; yöntemler: " +
+                cls.methods.filter { it.parameterTypes.isEmpty() && it.name.startsWith("get") }.joinToString(",") { it.name } + ")"
+            return null
+        }
+        val cs = runCatching {
+            cls.methods.firstOrNull { it.parameterTypes.isEmpty() && it.returnType == android.graphics.ColorSpace::class.java }?.invoke(snap) as? android.graphics.ColorSpace
+        }.getOrNull()
+        val b = runCatching { Bitmap.wrapHardwareBuffer(hb, cs ?: android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)) }
+            .onFailure { lastReturn = "arabellek ${hb.width}x${hb.height} çevrilemedi: ${it.message}" }.getOrNull()
+        if (b == null && lastReturn.isEmpty()) lastReturn = "arabellek ${hb.width}x${hb.height}, kullanım ${hb.usage}: bitmap'e çevrilemedi"
+        return b
     }
 
     /** (int görev, boolean...) imzalı bir görüntü yöntemini çağırır; diğer parametreler false/0/null. */
@@ -160,6 +188,13 @@ object RecentTasks {
                 it.parameterTypes.firstOrNull() == Int::class.javaPrimitiveType }.forEach { add(s to it) } }
         }
         val errs = ArrayList<String>()
+        lastReturn = ""
+        // Görüntü önbellekte yoksa sistemden çektir (Android 16: IWindowManager.snapshotTaskForRecents(görev)).
+        windowService()?.let { w ->
+            w.javaClass.methods.firstOrNull { it.name == "snapshotTaskForRecents" && it.parameterTypes.size == 1 }?.let { m ->
+                runCatching { m.invoke(w, taskId) }.onFailure { errs += "snapshotTaskForRecents: " + (it.cause?.message ?: it.message) }
+            }
+        }
         // Android 16 görüntü yöneticisi: getTaskSnapshot(görev, enGeçYakalamaZamanı, çözünürlük). Çözünürlük 0 kabul
         // edilmiyor ("Invalidate resolution=0", telefonda görüldü): 1 = herhangi, 2 = yüksek, 3 = düşük denenir.
         for ((t, m) in cands) {
@@ -168,6 +203,7 @@ object RecentTasks {
             for (res in if (lowRes) intArrayOf(3, 1, 2) else intArrayOf(1, 2, 3)) {
                 val b = runCatching { bitmapOf(m.invoke(t, taskId, 0L, res)) }
                     .onFailure { errs += "getTaskSnapshot(çöz=$res): " + (it.cause?.message ?: it.message) }.getOrNull()
+                if (b == null && lastReturn.isNotEmpty()) errs += "getTaskSnapshot(çöz=$res) → $lastReturn"
                 if (b != null) { snapMethod = "getTaskSnapshot(çözünürlük $res)"; return b }
             }
         }
@@ -181,6 +217,7 @@ object RecentTasks {
                 for (k in 0 until n) args[k + 1] = (mask shr k) and 1 == 1
                 val b = runCatching { bitmapOf(m.invoke(t, *args)) }
                     .onFailure { if (mask == 0) errs += "takeTaskSnapshot: " + (it.cause?.message ?: it.message) }.getOrNull()
+                if (b == null && mask == 0 && lastReturn.isNotEmpty()) errs += "takeTaskSnapshot(${args.drop(1).joinToString(",")}) → $lastReturn"
                 if (b != null) { snapMethod = "takeTaskSnapshot(${args.drop(1).joinToString(",")})"; return b }
             }
         }

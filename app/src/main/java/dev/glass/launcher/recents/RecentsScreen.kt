@@ -194,13 +194,22 @@ fun RecentsScreen(onClose: () -> Unit) {
                             }
                     ) {
                         // Başlık: simge + ad (kartın 26 dp üstünde).
+                        // Honor: başlıkta yazı yalnızca öndeki ve sağdaki kartlarda; sola sıkışan kartlarda yalnızca küçük
+                        // simge görünür (yazılar üst üste biniyordu). Yazı, kart sola kayarken solarak kaybolur.
+                        val textA = (1f - d.coerceAtLeast(0f) * 1.6f).coerceIn(0f, 1f) * (1f - lk)
                         Row(
                             Modifier.offset(y = (-38).dp).padding(start = 2.dp).graphicsLayer { alpha = 1f - lk },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             icons[t.pkg]?.let { Image(it, null, Modifier.size(26.dp).clip(CircleShape)) }
-                            Spacer(Modifier.width(8.dp))
-                            Text(t.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (textA > 0.01f) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    t.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(with(density) { (cw * 0.7f).toDp() }).graphicsLayer { alpha = textA },
+                                )
+                            }
                         }
                         val shape = RoundedCornerShape(27.dp)
                         Box(
