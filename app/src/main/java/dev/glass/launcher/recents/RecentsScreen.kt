@@ -11,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -140,7 +142,7 @@ fun RecentsScreen(onClose: () -> Unit) {
         // Yatay kaydırma: tüm ekranda.
         val drag = Modifier.pointerInput(n) {
             val tracker = VelocityTracker()
-            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+            detectHorizontalDragGestures(
                 onDragStart = { tracker.resetTracking() },
                 onDragEnd = {
                     val v = tracker.calculateVelocity().x / unit
@@ -209,7 +211,7 @@ fun RecentsScreen(onClose: () -> Unit) {
                                 .pointerInput(t.taskId) {
                                     // Dikey: yukarı atınca kapanır; dokunma: uygulamayı aç.
                                     val tr = VelocityTracker()
-                                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                                    detectVerticalDragGestures(
                                         onDragStart = { tr.resetTracking() },
                                         onDragEnd = {
                                             val vy = tr.calculateVelocity().y
