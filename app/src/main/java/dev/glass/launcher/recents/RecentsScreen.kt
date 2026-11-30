@@ -121,6 +121,15 @@ fun RecentsScreen(onClose: () -> Unit) {
     // (önceden önce kartlar sönüyor, sonra bulanıklık kalkıyordu; arada boş bir an kalıyordu).
     fun close() = onClose()
     BackHandler { close() }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && launching != -1) onClose()
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
 
     fun removeTask(t: RecentTask) {
         tasks.remove(t)
@@ -212,7 +221,7 @@ fun RecentsScreen(onClose: () -> Unit) {
                             Modifier.offset(y = (-38).dp).padding(start = 2.dp).graphicsLayer { alpha = 1f - lk },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            icons[t.pkg]?.let { Image(it, null, Modifier.size(26.dp).clip(CircleShape)) }
+                            icons[t.pkg]?.let { Image(it, null, Modifier.size(26.dp)) } // uygulamanın kendi simge biçimi (kırpılmaz)
                             if (textA > 0.01f) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -259,7 +268,14 @@ fun RecentsScreen(onClose: () -> Unit) {
                                             launching = t.taskId
                                             scope.launch {
                                                 launchAnim.animateTo(1f, tween(260))
-                                                RecentTasks.open(t.taskId)
+                                                // Sistem açılışı TAM EKRANDAN başlasın (küçükten büyüyen beyaz kart olmasın).
+                                                val opts = runCatching {
+                                                    android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
+                                                }.getOrNull()
+                                                RecentTasks.open(t.taskId, opts)
+                                                // Katman, uygulama gerçekten öne gelince (launcher durunca) kapanır; önceden hemen
+                                                // kapanıyor, uygulama çizilene kadar boş duvar kâğıdı görünüyordu. Yedek: 1,5 sn.
+                                                kotlinx.coroutines.delay(1500)
                                                 onClose()
                                             }
                                         }
