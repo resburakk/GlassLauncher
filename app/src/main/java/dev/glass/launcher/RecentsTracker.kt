@@ -46,12 +46,12 @@ object RecentsTracker {
             lastHijack = lastAt
             lastPkg = null
             runCatching {
+                // Launcher değil ayrı hafif pencere: launcher öne gelirken Android önce son ana ekran görüntüsünü
+                // gösteriyordu (0,7–1 sn net ana ekran).
                 ctx.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_MAIN)
-                        .addCategory(android.content.Intent.CATEGORY_HOME)
-                        .setPackage(ctx.packageName)
-                        .putExtra(EXTRA_OPEN_RECENTS, true)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    android.content.Intent(ctx, dev.glass.launcher.recents.RecentsActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 )
             }.onFailure { android.util.Log.w("GlassRecents", "launcher öne getirilemedi: ${it.message}") }
         }

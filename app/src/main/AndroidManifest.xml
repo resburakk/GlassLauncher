@@ -177,6 +177,15 @@
         <!-- Uygulama listesinde "Glass Ayarları" olarak görünür: ayarları açar (launcher varsayılan değilken de). -->
         <!-- Ayarlar: ayrı uygulama ekranı (kendi görevi). Alttan kaydırma/geri onu kapatır; son uygulamalarda kart olur. -->
         <activity
+            android:name=".recents.RecentsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.glass.launcher.recents"
+            android:noHistory="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.GlassLauncher.Recents" />
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings_label"

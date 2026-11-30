@@ -74,7 +74,7 @@ import kotlin.math.roundToInt
  * Görev listesi, görüntüler, açma ve kapatma Shizuku ile (bkz. RecentTasks).
  */
 @Composable
-fun RecentsScreen(onClose: () -> Unit) {
+fun RecentsScreen(onClose: () -> Unit, onLaunched: () -> Unit = onClose) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<RecentTask>() }
@@ -125,7 +125,7 @@ fun RecentsScreen(onClose: () -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && launching != -1) onClose()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && launching != -1) onLaunched()
         }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
@@ -276,7 +276,7 @@ fun RecentsScreen(onClose: () -> Unit) {
                                                 // Katman, uygulama gerçekten öne gelince (launcher durunca) kapanır; önceden hemen
                                                 // kapanıyor, uygulama çizilene kadar boş duvar kâğıdı görünüyordu. Yedek: 1,5 sn.
                                                 kotlinx.coroutines.delay(1500)
-                                                onClose()
+                                                onLaunched()
                                             }
                                         }
                                     }
