@@ -660,6 +660,40 @@ fun HomeScreen(
                     }
                 })
             }
+            // Kendi son kullanılanlar: ortadan hızlı yukarı kaydırma. Olayı ÖNCE (Initial) izler, tüketmez: simgelerin,
+            // sayfa kaydırıcısının ve widget'ların kendi hareketleri dikey kaydırmayı yutuyordu (telefonda denendi:
+            // simgelerin üstünden yukarı kaydırmak hiçbir şey açmıyordu).
+            .pointerInput(Unit) {
+                val minUp = 90.dp.toPx()
+                val bottomZone = 56.dp.toPx() // sistemin alt kenar hareketi bölgesi
+                androidx.compose.foundation.gestures.awaitEachGesture {
+                    val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val start = down.position
+                    val t0 = down.uptimeMillis
+                    var last = start
+                    var multi = false
+                    while (true) {
+                        val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (ev.changes.size > 1) multi = true
+                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        last = c.position
+                        if (!c.pressed) {
+                            val dy = start.y - last.y
+                            val dx = kotlin.math.abs(last.x - start.x)
+                            val dt = c.uptimeMillis - t0
+                            if (!multi && dy > minUp && dx < dy * 0.6f && dt < 650 &&
+                                start.y < size.height - bottomZone && start.y > topZonePx &&
+                                overlayNow == Overlay.None && !editNow && !bridge.onLibrary && today.progress < 0.01f &&
+                                drag.key == null && settingsNow.upSwipeRecents && settingsNow.ownRecents &&
+                                dev.glass.launcher.recents.RecentTasks.ready()
+                            ) {
+                                overlay = Overlay.Recents
+                            }
+                            break
+                        }
+                    }
+                }
+            }
             .pointerInput(topZonePx) {
                 var startY = 0f
                 var startX = 0f
@@ -696,8 +730,8 @@ fun HomeScreen(
                         if (overlayNow == Overlay.None && !editNow && !bridge.onLibrary && today.progress < 0.01f &&
                             total < -80.dp.toPx() && startY > topZonePx && settingsNow.upSwipeRecents
                         ) {
-                            // Shizuku hazırsa kendi son kullanılanlar ekranımız (Honor MagicOS 11 gibi), değilse telefonunki.
-                            if (settingsNow.ownRecents && dev.glass.launcher.recents.RecentTasks.ready()) overlay = Overlay.Recents
+                            // Shizuku hazırsa kendi ekranımızı yukarıdaki hareket açar; değilse telefonunki.
+                            if (settingsNow.ownRecents && dev.glass.launcher.recents.RecentTasks.ready()) Unit
                             else if (!LockService.systemRecents()) {
                                 lockReason = LockReason.Panels
                                 overlay = Overlay.LockPrompt
