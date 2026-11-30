@@ -160,7 +160,33 @@ object RecentTasks {
                 it.parameterTypes.firstOrNull() == Int::class.javaPrimitiveType }.forEach { add(s to it) } }
         }
         val errs = ArrayList<String>()
+        // Android 16 görüntü yöneticisi: getTaskSnapshot(görev, enGeçYakalamaZamanı, çözünürlük). Çözünürlük 0 kabul
+        // edilmiyor ("Invalidate resolution=0", telefonda görüldü): 1 = herhangi, 2 = yüksek, 3 = düşük denenir.
         for ((t, m) in cands) {
+            val p = m.parameterTypes
+            if (m.name != "getTaskSnapshot" || p.size != 3 || p[1] != Long::class.javaPrimitiveType || p[2] != Int::class.javaPrimitiveType) continue
+            for (res in if (lowRes) intArrayOf(3, 1, 2) else intArrayOf(1, 2, 3)) {
+                val b = runCatching { bitmapOf(m.invoke(t, taskId, 0L, res)) }
+                    .onFailure { errs += "getTaskSnapshot(çöz=$res): " + (it.cause?.message ?: it.message) }.getOrNull()
+                if (b != null) { snapMethod = "getTaskSnapshot(çözünürlük $res)"; return b }
+            }
+        }
+        // Görüntü önbellekte yoksa sistemden yenisini iste: takeTaskSnapshot(görev, …) — boolean'ların farklı birleşimleri.
+        for ((t, m) in cands) {
+            val p = m.parameterTypes
+            if (m.name != "takeTaskSnapshot" || p.isEmpty() || p.drop(1).any { it != Boolean::class.javaPrimitiveType }) continue
+            val n = p.size - 1
+            for (mask in 0 until (1 shl n)) {
+                val args = arrayOfNulls<Any>(p.size); args[0] = taskId
+                for (k in 0 until n) args[k + 1] = (mask shr k) and 1 == 1
+                val b = runCatching { bitmapOf(m.invoke(t, *args)) }
+                    .onFailure { if (mask == 0) errs += "takeTaskSnapshot: " + (it.cause?.message ?: it.message) }.getOrNull()
+                if (b != null) { snapMethod = "takeTaskSnapshot(${args.drop(1).joinToString(",")})"; return b }
+            }
+        }
+        for ((t, m) in cands) {
+            if (m.name == "getTaskSnapshot" && m.parameterTypes.size == 3 && m.parameterTypes[1] == Long::class.javaPrimitiveType) continue
+            if (m.name == "takeTaskSnapshot") continue
             val b = runCatching { bitmapOf(callSnap(t, m, taskId, lowRes)) }
                 .onFailure { errs += m.name + ": " + (it.cause?.message ?: it.message) }.getOrNull()
             if (b != null) { snapMethod = m.name + "(" + m.parameterTypes.size + ")"; return b }
