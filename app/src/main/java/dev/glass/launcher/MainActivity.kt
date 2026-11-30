@@ -259,10 +259,14 @@ class MainActivity : ComponentActivity(), WidgetRequester {
             }
         }
         vm.syncSystemWallpaper()
+        if (settingsSnapshotOwnRecents()) dev.glass.launcher.recents.RecentTasks.prefetch(this)
         dev.glass.launcher.ui.ReturnDiag.onResume = "onResume ${android.os.SystemClock.uptimeMillis() - tr0} ms"
     }
 
     private val bg = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Glass son kullanılanlar açıksa (HomeScreen ayarlardan yazar). */
+    private fun settingsSnapshotOwnRecents(): Boolean = RecentsTracker.ownEnabled
 
     /**
      * Launcher sistemin ANA EKRAN görevinde mi çalışıyor? Sıradan bir uygulama görevinde kalırsa (ör. eski sürümde
@@ -311,6 +315,8 @@ class MainActivity : ComponentActivity(), WidgetRequester {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(RecentsTracker.EXTRA_OPEN_RECENTS, false)) {
+            // Ana ekran ilk kareden gizli kalsın: kartlardan önce bir an net ana ekran görünüyordu.
+            dev.glass.launcher.ui.RecentsReturn.boot = true
             openRecentsRequest++
             return
         }

@@ -24,6 +24,7 @@ data class RecentTask(
 object RecentTasks {
     private const val TAG = "GlassRecents"
     @Volatile private var atm: Any? = null
+    @Volatile var appCtx: android.content.Context? = null
     @Volatile var lastError: String = ""
         private set
 
@@ -53,6 +54,7 @@ object RecentTasks {
 
     /** En son kullanılan önce; launcher'ın kendisi ve ana ekran görevleri hariç. */
     fun list(ctx: android.content.Context, max: Int = 30): List<RecentTask> {
+        appCtx = ctx.applicationContext
         val s = service() ?: return emptyList()
         return runCatching {
             val m = method("getRecentTasks").firstOrNull() ?: error("getRecentTasks yok")
@@ -237,18 +239,45 @@ object RecentTasks {
     /** Tanı: görüntünün alındığı yöntem. */
     @Volatile var snapMethod: String = ""
 
+    // ---------------------------------------------------------------- önbellek (kartlar boş açılmasın)
+
+    /** Son alınan görev listesi ve görüntüleri: ekran açılınca kartlar ilk karede dolu çizilir. */
+    @Volatile var cachedList: List<RecentTask> = emptyList()
+        private set
+    val cachedShots = java.util.concurrent.ConcurrentHashMap<Int, Bitmap>()
+    private val prefetching = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Arka planda listeyi ve görüntüleri hazırlar (launcher öne geldiğinde çağrılır). */
+    fun prefetch(ctx: android.content.Context) {
+        if (!ready() || !prefetching.compareAndSet(false, true)) return
+        Thread {
+            try {
+                val l = list(ctx)
+                cachedList = l
+                val ids = l.map { it.taskId }.toSet()
+                cachedShots.keys.retainAll(ids)
+                l.take(8).forEach { t -> snapshot(t.taskId)?.let { cachedShots[t.taskId] = it } }
+            } finally { prefetching.set(false) }
+        }.start()
+    }
+
     /** Görevi kaldığı yerden öne getirir. */
     fun open(taskId: Int, options: android.os.Bundle? = null): Boolean {
         val s = service() ?: return false
         return runCatching {
             val m = method("startActivityFromRecents").firstOrNull() ?: error("startActivityFromRecents yok")
-            m.invoke(s, taskId, options)
+            // Sistem açılış animasyonu yok: kartımız zaten tam ekrana büyüdü, uygulama aynı yerde doğrudan görünür
+            // (önceden sistem uygulamayı ikinci kez yuvarlak pencereyle büyütüyordu).
+            val opts = options ?: android.app.ActivityOptions.makeCustomAnimation(appCtx ?: return@runCatching false, 0, 0).toBundle()
+            m.invoke(s, taskId, opts)
             true
         }.getOrElse { lastError = "açma: ${it.cause?.message ?: it.message}"; Log.w(TAG, lastError); false }
     }
 
     /** Görevi kapatır (son kullanılanlardan kaldırır). */
     fun remove(taskId: Int): Boolean {
+        cachedShots.remove(taskId)
+        cachedList = cachedList.filter { it.taskId != taskId }
         val s = service() ?: return false
         return runCatching {
             val m = method("removeTask").firstOrNull { it.parameterTypes.size == 1 } ?: error("removeTask yok")

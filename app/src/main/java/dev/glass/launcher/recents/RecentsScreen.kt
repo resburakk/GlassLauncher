@@ -88,27 +88,38 @@ fun RecentsScreen(onClose: () -> Unit) {
     var launching by remember { mutableStateOf(-1) }
     val launchAnim = remember { Animatable(0f) }
 
+    // Önbellekten hemen doldur (kartlar ilk karede görüntülü), sonra arka planda tazele.
+    remember {
+        val c = RecentTasks.cachedList
+        tasks.addAll(c)
+        c.forEach { t -> RecentTasks.cachedShots[t.taskId]?.let { shots[t.taskId] = it } }
+        if (c.isNotEmpty()) loaded = true
+        0
+    }
     LaunchedEffect(Unit) {
-        val list = withContext(Dispatchers.IO) { RecentTasks.list(ctx) }
-        tasks.addAll(list)
-        loaded = true
         launch { enter.animateTo(1f, tween(220)) }
         launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 300f)) }
-        // Görüntüler: önce görünen kartlar.
-        withContext(Dispatchers.IO) {
+        val list = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
-            list.forEach { t ->
-                if (!icons.containsKey(t.pkg)) runCatching {
-                    icons[t.pkg] = pm.getApplicationIcon(t.pkg).toBitmap(96, 96).asImageBitmap()
-                }
+            val l = RecentTasks.list(ctx)
+            l.forEach { t ->
+                if (!icons.containsKey(t.pkg)) runCatching { icons[t.pkg] = pm.getApplicationIcon(t.pkg).toBitmap(96, 96).asImageBitmap() }
             }
-            list.forEach { t -> shots[t.taskId] = RecentTasks.snapshot(t.taskId, lowRes = false) }
+            l
+        }
+        // Liste değiştiyse güncelle (sıra korunur).
+        if (list.map { it.taskId } != tasks.map { it.taskId }) { tasks.clear(); tasks.addAll(list) }
+        loaded = true
+        withContext(Dispatchers.IO) {
+            // Önce eksik olanlar düşük çözünürlükte (hızlı), sonra hepsi yüksek çözünürlükte.
+            list.forEach { t -> if (shots[t.taskId] == null) RecentTasks.snapshot(t.taskId, lowRes = true)?.let { shots[t.taskId] = it } }
+            list.forEach { t -> RecentTasks.snapshot(t.taskId, lowRes = false)?.let { shots[t.taskId] = it; RecentTasks.cachedShots[t.taskId] = it } }
         }
     }
 
-    fun close() {
-        scope.launch { enter.animateTo(0f, tween(180)); onClose() }
-    }
+    // Kapanış tek hareket: kartların sönmesi (katmanın kendi geçişi) ile arka planın netleşmesi aynı anda başlar
+    // (önceden önce kartlar sönüyor, sonra bulanıklık kalkıyordu; arada boş bir an kalıyordu).
+    fun close() = onClose()
     BackHandler { close() }
 
     fun removeTask(t: RecentTask) {
@@ -211,7 +222,7 @@ fun RecentsScreen(onClose: () -> Unit) {
                                 )
                             }
                         }
-                        val shape = RoundedCornerShape(27.dp)
+                        val shape = RoundedCornerShape(27.dp * (1f - lk))
                         Box(
                             Modifier
                                 .size(with(density) { cw.toDp() }, with(density) { ch.toDp() })
@@ -278,11 +289,8 @@ fun RecentsScreen(onClose: () -> Unit) {
                 .background(Color.White.copy(alpha = 0.28f))
                 .clickable(remember { MutableInteractionSource() }, null) {
                     val all = tasks.toList()
-                    scope.launch {
-                        enter.animateTo(0f, tween(200))
-                        withContext(Dispatchers.IO) { all.forEach { RecentTasks.remove(it.taskId) } }
-                        onClose()
-                    }
+                    onClose()
+                    scope.launch(Dispatchers.IO) { all.forEach { RecentTasks.remove(it.taskId) } }
                 },
             contentAlignment = Alignment.Center,
         ) {

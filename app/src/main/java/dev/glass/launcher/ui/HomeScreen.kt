@@ -348,6 +348,7 @@ fun HomeScreen(
     }
     androidx.compose.runtime.SideEffect {
         dev.glass.launcher.RecentsTracker.hijack = settings.upSwipeRecents && settings.ownRecents && settings.recentsFromBottom
+        dev.glass.launcher.RecentsTracker.ownEnabled = settings.ownRecents
     }
     LaunchedEffect(openSettingsRequest) {
         if (openSettingsRequest > 0) {
@@ -390,6 +391,14 @@ fun HomeScreen(
     }
     // Son kullanılanlardan dönüş: ana ekran %6 büyük, bulanık ve saydamdan ≈0,3 sn'de yerine oturur (Honor gibi).
     val recentsIn = remember { androidx.compose.animation.core.Animatable(1f) }
+    // Alttan kaydırmayla açılan son kullanılanlar: ana ekran net görünmeden, bulanıklaşarak belirir.
+    LaunchedEffect(openRecentsRequest) {
+        if (openRecentsRequest > 0 && RecentsReturn.boot) {
+            recentsIn.snapTo(0f)
+            RecentsReturn.boot = false
+            recentsIn.animateTo(1f, androidx.compose.animation.core.tween(260))
+        }
+    }
     // Tanı: ana ekrana dönüşün ilk ≈0,9 sn'sindeki kare aralıkları (Ayarlar > Performans).
     var measureReturn by remember { mutableStateOf(false) }
     LaunchedEffect(resumeTick) {
@@ -968,7 +977,7 @@ fun HomeScreen(
                     // Son uygulamalar ekranına geçerken simgeler solup hafifçe küçülür; duvar kâğıdı yerinde kalır.
                     val h = homeHide()
                     if (h > 0f) { k *= 1f - 0.06f * h; alpha = 1f - h }
-                    val ri = recentsIn.value
+                    val ri = if (RecentsReturn.boot) 0f else recentsIn.value
                     if (ri < 1f) { k *= 1f + 0.06f * (1f - ri); alpha *= (ri * 1.8f).coerceIn(0f, 1f) }
                     // Kilit açılışı (iOS 26): ana ekran tek parça %12 büyükten yerine oturur, hızla belirir.
                     val un = unlockAnim.value
@@ -1752,6 +1761,8 @@ private fun GlassSetupCard(problem: Int, strength: Float, modifier: Modifier, on
 
 /** MainActivity → HomeScreen: bu öne gelişin son kullanılanlar ekranından olduğu (bir kez okunur). */
 object RecentsReturn {
+    /** Alttan kaydırmayla (Honor ekranı yakalanarak) açıldı: ana ekran ilk kareden gizli başlar. Çizimde okunur. */
+    var boot by androidx.compose.runtime.mutableStateOf(false)
     @Volatile private var pending = false
     fun mark() { pending = true }
     fun consume(): Boolean = pending.also { pending = false }

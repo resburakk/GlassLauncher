@@ -31,6 +31,8 @@ object RecentsTracker {
      * launcher öne getirilip kendi ekranı açılır. Telefonun ekranı bir anlığına görünür.
      */
     @Volatile var hijack = false
+    /** Glass son kullanılanlar ekranı açık mı (önbellek hazırlığı için). */
+    @Volatile var ownEnabled = false
     @Volatile private var lastHijack = 0L
     const val EXTRA_OPEN_RECENTS = "dev.glass.launcher.OPEN_RECENTS"
 
