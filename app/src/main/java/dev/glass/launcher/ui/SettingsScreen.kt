@@ -1092,6 +1092,8 @@ private fun GesturesPage(s: LauncherSettings, onChange: ((LauncherSettings) -> L
         ToggleRow("Son kullanılanları aç", s.upSwipeRecents, default = Def.upSwipeRecents) { v -> onChange { it.copy(upSwipeRecents = v) } }
         RowDivider()
         ToggleRow("Glass son kullanılanlar ekranı", s.ownRecents, default = Def.ownRecents) { v -> onChange { it.copy(ownRecents = v) } }
+        RowDivider()
+        ToggleRow("Alttan kaydırmada da Glass ekranı", s.recentsFromBottom, default = Def.recentsFromBottom) { v -> onChange { it.copy(recentsFromBottom = v) } }
     }
     Footer("Telefonun kendi son kullanılanlar ekranı tek hareketle açılır (Erişilebilirlik izni gerekir).")
     Footer(

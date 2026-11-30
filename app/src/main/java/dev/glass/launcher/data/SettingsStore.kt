@@ -149,6 +149,8 @@ data class LauncherSettings(
     val upSwipeRecents: Boolean = true,
     /** Ana ekranda yukarı kaydırma, Shizuku hazırsa launcher'ın kendi son kullanılanlar ekranını açar (Honor MagicOS 11 gibi). */
     val ownRecents: Boolean = true,
+    /** Alttan kaydırınca açılan telefonun son kullanılanlar ekranı yerine de Glass ekranı (erişilebilirlik gerekir). */
+    val recentsFromBottom: Boolean = true,
     /** Hareketle gezintide ana ekrandayken alttaki gezinti çubuğu gizlenir (uygulamalarda görünür). */
     val hideNavHandle: Boolean = true,
     /** Uygulama arşivi sayfası (ana ekranın sağı). Varsayılan kapalı: sayfa hiç görünmez. */
@@ -346,7 +348,7 @@ data class LauncherSettings(
         put("menuTextSize", menuTextSize.toDouble()); put("menuRowHeight", menuRowHeight.toDouble())
         put("menuOpacity", menuOpacity.toDouble()); put("menuBlur", menuBlur.toDouble()); put("menuDark", menuDark); put("menuAuto", menuAuto); put("widgetStyle", widgetStyle)
         put("dockCorner2", dockCorner.toDouble()); put("pillScale", pillScale.toDouble()); put("pillOffset", pillOffset.toDouble())
-        put("topSwipe", topSwipe.name); put("midSwipe2", midSwipe.name); put("doubleTapLock", doubleTapLock); put("upSwipeRecents", upSwipeRecents); put("ownRecents", ownRecents); put("hideNavHandle", hideNavHandle); put("showLibrary2", showLibrary); put("showToday", showToday); put("iconFillRound", iconFillRound); put("iconVivid", iconVivid)
+        put("topSwipe", topSwipe.name); put("midSwipe2", midSwipe.name); put("doubleTapLock", doubleTapLock); put("upSwipeRecents", upSwipeRecents); put("ownRecents", ownRecents); put("recentsFromBottom", recentsFromBottom); put("hideNavHandle", hideNavHandle); put("showLibrary2", showLibrary); put("showToday", showToday); put("iconFillRound", iconFillRound); put("iconVivid", iconVivid)
         put("liveIcons", liveIcons); put("liveClockSeconds", liveClockSeconds)
         put("iconRimWidth", iconRimWidth.toDouble()); put("wallpaperTarget", wallpaperTarget)
         put("liveIconTheme", liveIconTheme); put("appTransitions2", appTransitions); put("unlockAnimation2", unlockAnimation); put("clearTone", clearTone); put("clearSurface", clearSurface); put("allowRotation", allowRotation); put("weatherIcon", weatherIcon); put("glassAccent", glassAccent.toDouble())
@@ -461,6 +463,7 @@ data class LauncherSettings(
                 doubleTapLock = o.optBoolean("doubleTapLock", d.doubleTapLock),
                 upSwipeRecents = o.optBoolean("upSwipeRecents", d.upSwipeRecents),
                 ownRecents = o.optBoolean("ownRecents", d.ownRecents),
+                recentsFromBottom = o.optBoolean("recentsFromBottom", d.recentsFromBottom),
                 hideNavHandle = o.optBoolean("hideNavHandle", d.hideNavHandle),
                 // "showLibrary2": arşiv yeniden varsayılan olarak açık (eski kayıttaki kapalı değer bir kez yok sayılır).
                 showLibrary = o.optBoolean("showLibrary2", d.showLibrary),

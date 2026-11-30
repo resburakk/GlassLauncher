@@ -25,11 +25,34 @@ object RecentsTracker {
         }.getOrNull()
     }
 
+    /**
+     * Alttan kaydırınca açılan telefonun son kullanılanlar ekranı yerine Glass ekranı (HomeScreen ayarlardan yazar).
+     * Sistem hareketi rootsuz launcher'a yönlendirilemiyor; telefonun ekranı öne geldiği an (erişilebilirlik olayı)
+     * launcher öne getirilip kendi ekranı açılır. Telefonun ekranı bir anlığına görünür.
+     */
+    @Volatile var hijack = false
+    @Volatile private var lastHijack = 0L
+    const val EXTRA_OPEN_RECENTS = "dev.glass.launcher.OPEN_RECENTS"
+
     /** Erişilebilirlik hizmeti: öne gelen pencerenin paketi (launcher'ın kendisi hariç). */
-    fun windowChanged(pkg: String, ownPkg: String) {
-        if (pkg == ownPkg || pkg.contains("systemui", ignoreCase = true)) return
+    fun windowChanged(ctx: android.content.Context, pkg: String) {
+        if (pkg == ctx.packageName || pkg.contains("systemui", ignoreCase = true)) return
         lastPkg = pkg
         lastAt = SystemClock.uptimeMillis()
+        val rp = recentsPkg ?: return
+        if (hijack && pkg == rp && lastAt - lastHijack > 1200 && dev.glass.launcher.recents.RecentTasks.ready()) {
+            lastHijack = lastAt
+            lastPkg = null
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .addCategory(android.content.Intent.CATEGORY_HOME)
+                        .setPackage(ctx.packageName)
+                        .putExtra(EXTRA_OPEN_RECENTS, true)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                )
+            }.onFailure { android.util.Log.w("GlassRecents", "launcher öne getirilemedi: ${it.message}") }
+        }
     }
 
     /** Launcher öne gelirken çağrılır: hemen önceki pencere son kullanılanlar ekranıysa true (bir kez). */

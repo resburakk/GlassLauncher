@@ -164,6 +164,7 @@ fun HomeScreen(
     isDefaultHome: Boolean,
     onRequestDefault: () -> Unit,
     openSettingsRequest: Int = 0,
+    openRecentsRequest: Int = 0,
     /** Ayarlardaki "Widget ekle" ile ana ekrana dönüldü: widget galerisi açılır. */
     addWidgetRequest: Int = 0,
     /** Son uygulamalar ekranına geçiş (0..1): simgeler solar, duvar kâğıdı kalır. */
@@ -338,6 +339,15 @@ fun HomeScreen(
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+    LaunchedEffect(openRecentsRequest) {
+        if (openRecentsRequest > 0 && overlay != Overlay.Recents) {
+            closeOverlay()
+            overlay = Overlay.Recents
+        }
+    }
+    androidx.compose.runtime.SideEffect {
+        dev.glass.launcher.RecentsTracker.hijack = settings.upSwipeRecents && settings.ownRecents && settings.recentsFromBottom
     }
     LaunchedEffect(openSettingsRequest) {
         if (openSettingsRequest > 0) {

@@ -71,7 +71,7 @@ object RecentTasks {
                 val top = runCatching { info.javaClass.getField("topActivity").get(info) as? ComponentName }.getOrNull()
                 val comp = base?.component ?: top
                 val pkg = comp?.packageName ?: return@mapNotNull null
-                if (pkg == ctx.packageName) return@mapNotNull null
+                if (pkg == ctx.packageName || pkg == dev.glass.launcher.RecentsTracker.recentsPkg) return@mapNotNull null
                 if (base?.hasCategory(android.content.Intent.CATEGORY_HOME) == true) return@mapNotNull null
                 val last = runCatching { info.javaClass.getField("lastActiveTime").getLong(info) }.getOrDefault(0L)
                 val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)

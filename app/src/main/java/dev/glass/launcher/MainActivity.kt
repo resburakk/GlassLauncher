@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity(), WidgetRequester {
     /** "Glass Ayarları" kısayoluyla açıldıysa ayarlar doğrudan gösterilir. */
     private var openSettingsRequest by mutableStateOf(0)
     private var addWidgetRequest by mutableStateOf(0)
+    /** Alttan kaydırma: telefonun son kullanılanlar ekranı yerine Glass ekranı (RecentsTracker). */
+    private var openRecentsRequest by mutableStateOf(0)
 
     private val roleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { updateDefault() }
@@ -166,6 +168,7 @@ class MainActivity : ComponentActivity(), WidgetRequester {
                     onRequestDefault = ::requestHomeRole,
                     openSettingsRequest = openSettingsRequest,
                     addWidgetRequest = addWidgetRequest,
+                    openRecentsRequest = openRecentsRequest,
                     homeHide = { hide },
                 )
                 }
@@ -307,6 +310,10 @@ class MainActivity : ComponentActivity(), WidgetRequester {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(RecentsTracker.EXTRA_OPEN_RECENTS, false)) {
+            openRecentsRequest++
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_ADD_WIDGET, false)) {
             addWidgetRequest++
             return

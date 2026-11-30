@@ -225,7 +225,8 @@ fun RecentsScreen(onClose: () -> Unit) {
                                         onDragEnd = {
                                             val vy = tr.calculateVelocity().y
                                             scope.launch {
-                                                if (dismiss.value < -ch * 0.35f || vy < -1800f) {
+                                                // Kolay kapatma: kart yüksekliğinin %15'i kadar yukarı çekmek ya da hafif bir fiske yeter.
+                                                if (dismiss.value < -ch * 0.15f || vy < -650f) {
                                                     dismiss.animateTo(-sh, tween(200))
                                                     removeTask(t)
                                                 } else dismiss.animateTo(0f, spring(0.7f, 400f))
