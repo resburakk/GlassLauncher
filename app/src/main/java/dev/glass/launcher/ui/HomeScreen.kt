@@ -126,14 +126,14 @@ import dev.glass.launcher.data.HomeLayout
 import dev.glass.launcher.data.LauncherSettings
 import kotlin.math.roundToInt
 
-enum class Overlay { None, Search, Settings, Folder, Menu, Group, Widgets, LockPrompt }
+enum class Overlay { None, Search, Settings, Folder, Menu, Group, Widgets, LockPrompt, Recents }
 
 /** İzin penceresinin hangi özellik için açıldığı. */
 enum class LockReason { Lock, Panels }
 
 /** Tüm ekranın (ve sistem duvar kâğıdının) bulanıklaştığı katmanlar; küçük menüler bu listede değildir. */
 // Ayarlar opak bir sayfa: arkası bulanıklaştırılmaz (boşuna GPU yükü, 120 Hz kaydırmayı bozuyordu).
-private val FullBlurOverlays = setOf(Overlay.Search, Overlay.Folder, Overlay.Group, Overlay.Widgets)
+private val FullBlurOverlays = setOf(Overlay.Search, Overlay.Folder, Overlay.Group, Overlay.Widgets, Overlay.Recents)
 
 /**
  * Ana ekran katmanları arasında köprü: bırakma işlemi ve sayfa geçişleri ana ekran içeriğinde
@@ -249,7 +249,7 @@ fun HomeScreen(
     // Arama (iOS Spotlight) arkası çok daha bulanık: bu kat sayı son açılan tam bulanık katmana göre tutulur
     // (kapanırken birden düşmesin).
     var blurBoost by remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(overlay) { if (overlay in FullBlurOverlays) blurBoost = if (overlay == Overlay.Search) 2.2f else 1f }
+    LaunchedEffect(overlay) { if (overlay in FullBlurOverlays) blurBoost = if (overlay == Overlay.Search) 2.2f else if (overlay == Overlay.Recents) 1.8f else 1f }
     val scrim by animateFloatAsState(
         when {
             // Klasör iOS'taki gibi açık tonlu: arka plan bulanık ama neredeyse karartılmaz.
@@ -258,6 +258,8 @@ fun HomeScreen(
             overlay == Overlay.Group -> 0.22f
             // Arama (iOS Spotlight gibi): koyuluk bulanıklıktan gelir, karartma çok hafif.
             overlay == Overlay.Search -> 0.16f
+            // Son kullanılanlar (Honor MagicOS 11): ana ekran güçlü bulanık ve yaklaşık yarı yarıya karartılmış.
+            overlay == Overlay.Recents -> 0.45f
             fullBlur -> 0.28f
             // Basılı tutma menüsü: karartma yok (açılıp kapanırken ekran kararıp aydınlanıyor gibi görünüyordu).
             overlay == Overlay.Menu -> 0f
@@ -694,7 +696,9 @@ fun HomeScreen(
                         if (overlayNow == Overlay.None && !editNow && !bridge.onLibrary && today.progress < 0.01f &&
                             total < -80.dp.toPx() && startY > topZonePx && settingsNow.upSwipeRecents
                         ) {
-                            if (!LockService.systemRecents()) {
+                            // Shizuku hazırsa kendi son kullanılanlar ekranımız (Honor MagicOS 11 gibi), değilse telefonunki.
+                            if (settingsNow.ownRecents && dev.glass.launcher.recents.RecentTasks.ready()) overlay = Overlay.Recents
+                            else if (!LockService.systemRecents()) {
                                 lockReason = LockReason.Panels
                                 overlay = Overlay.LockPrompt
                             }
@@ -1000,7 +1004,7 @@ fun HomeScreen(
             // Aramaya çekerken arka plan da parmakla birlikte hafifçe kararır.
             val sc = maxOf(scrim, 0.10f * pull.value.coerceIn(0f, 1f))
             // Açık duvar kâğıdında (koyu yazılar) arka plan karartılmaz, hafifçe açılır (iOS açık görünüm).
-            if (sc > 0.001f) drawRect(if (HomeInk.light) Color.White.copy(alpha = sc * 0.9f) else Color.Black.copy(alpha = sc))
+            if (sc > 0.001f) drawRect(if (HomeInk.light && overlayNow != Overlay.Recents) Color.White.copy(alpha = sc * 0.9f) else Color.Black.copy(alpha = sc))
         })
 
         CompositionLocalProvider(LocalGlassRegions provides glassRegions) {
@@ -1018,6 +1022,13 @@ fun HomeScreen(
                 vm, allApps, suggestions, settings.panelGlassStrength, settings.iconGlass,
                 onClose = { closeOverlay() }, visibility = { searchVis },
             )
+        }
+        AnimatedVisibility(
+            overlay == Overlay.Recents,
+            enter = fadeIn(motion.tween(120)),
+            exit = fadeOut(motion.tween(160)),
+        ) {
+            dev.glass.launcher.recents.RecentsScreen(onClose = { closeOverlay() })
         }
         AnimatedVisibility(
             overlay == Overlay.Widgets,

@@ -1090,6 +1090,8 @@ private fun GesturesPage(s: LauncherSettings, onChange: ((LauncherSettings) -> L
     Group("Ortadan (boş alandan) aşağı kaydırma") { SwipeChoices(s.midSwipe) { a -> onChange { it.copy(midSwipe = a) } } }
     Group("Ortadan yukarı kaydırma") {
         ToggleRow("Son kullanılanları aç", s.upSwipeRecents, default = Def.upSwipeRecents) { v -> onChange { it.copy(upSwipeRecents = v) } }
+        RowDivider()
+        ToggleRow("Glass son kullanılanlar ekranı", s.ownRecents, default = Def.ownRecents) { v -> onChange { it.copy(ownRecents = v) } }
     }
     Footer("Telefonun kendi son kullanılanlar ekranı tek hareketle açılır (Erişilebilirlik izni gerekir).")
     Footer(
