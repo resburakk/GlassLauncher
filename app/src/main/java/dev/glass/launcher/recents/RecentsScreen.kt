@@ -267,9 +267,8 @@ fun RecentsScreen(
                                 }
                                 .pointerInput(t.taskId) {
                                     detectTapGestures {
-                                        if (abs(d) > 0.5f) {
-                                            scope.launch { pos.animateTo(i.toFloat(), spring(0.86f, 300f)) }
-                                        } else {
+                                        // Honor gibi: hangi karta dokunulursa (arkadaki de) o uygulama doğrudan açılır.
+                                        if (launching == -1) {
                                             launching = t.taskId
                                             scope.launch {
                                                 launchAnim.animateTo(1f, tween(if (standalone) 200 else 260))
