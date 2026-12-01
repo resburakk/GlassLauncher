@@ -32,7 +32,7 @@ class RecentsActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize()) {
                 bd?.let { Image(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (bd != null) 0.40f else 0.55f)))
-                RecentsScreen(onClose = { goHome() }, onLaunched = { finishQuiet() })
+                RecentsScreen(onClose = { goHome() }, onLaunched = { finishQuiet() }, standalone = true)
             }
         }
     }

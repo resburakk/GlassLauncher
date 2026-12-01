@@ -74,7 +74,12 @@ import kotlin.math.roundToInt
  * Görev listesi, görüntüler, açma ve kapatma Shizuku ile (bkz. RecentTasks).
  */
 @Composable
-fun RecentsScreen(onClose: () -> Unit, onLaunched: () -> Unit = onClose) {
+fun RecentsScreen(
+    onClose: () -> Unit,
+    onLaunched: () -> Unit = onClose,
+    /** Ayrı pencerede (alttan kaydırma): kartlar daha hızlı gelir, uygulama açılınca pencere hemen kapanır. */
+    standalone: Boolean = false,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<RecentTask>() }
@@ -82,7 +87,7 @@ fun RecentsScreen(onClose: () -> Unit, onLaunched: () -> Unit = onClose) {
     val icons = remember { mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
     var loaded by remember { mutableStateOf(false) }
     // Deste konumu: 0 = en son kullanılan kart ortada; 1 = bir önceki ortada …
-    val pos = remember { Animatable(-0.55f) }
+    val pos = remember { Animatable(if (standalone) -0.2f else -0.55f) }
     // Açılış: kartlar sağdan kayarak gelir.
     val enter = remember { Animatable(0f) }
     var launching by remember { mutableStateOf(-1) }
@@ -97,8 +102,8 @@ fun RecentsScreen(onClose: () -> Unit, onLaunched: () -> Unit = onClose) {
         0
     }
     LaunchedEffect(Unit) {
-        launch { enter.animateTo(1f, tween(220)) }
-        launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 300f)) }
+        launch { enter.animateTo(1f, tween(if (standalone) 120 else 220)) }
+        launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = if (standalone) 520f else 300f)) }
         val list = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
             val l = RecentTasks.list(ctx)
@@ -267,12 +272,15 @@ fun RecentsScreen(onClose: () -> Unit, onLaunched: () -> Unit = onClose) {
                                         } else {
                                             launching = t.taskId
                                             scope.launch {
-                                                launchAnim.animateTo(1f, tween(260))
+                                                launchAnim.animateTo(1f, tween(if (standalone) 200 else 260))
                                                 // Sistem açılışı TAM EKRANDAN başlasın (küçükten büyüyen beyaz kart olmasın).
+                                                // Ayrı pencerede animasyonsuz: uygulamanın üstünde küçülen eski kart kalıyordu.
                                                 val opts = runCatching {
-                                                    android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
+                                                    if (standalone) android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle()
+                                                    else android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
                                                 }.getOrNull()
                                                 RecentTasks.open(t.taskId, opts)
+                                                if (standalone) { onLaunched(); return@launch }
                                                 // Katman, uygulama gerçekten öne gelince (launcher durunca) kapanır; önceden hemen
                                                 // kapanıyor, uygulama çizilene kadar boş duvar kâğıdı görünüyordu. Yedek: 1,5 sn.
                                                 kotlinx.coroutines.delay(1500)
