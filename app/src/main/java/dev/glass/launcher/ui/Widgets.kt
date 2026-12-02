@@ -127,7 +127,7 @@ fun WidgetBody(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, stre
         WidgetKind.GlassClock -> GlassClockWidget(w, width, height)
         // Fotoğraf seçilmemişken diğer widget'lar gibi Liquid Glass cam; fotoğraf seçilince fotoğrafın kendisi.
         WidgetKind.Photo -> Box(
-            if (w.data.isEmpty()) Modifier.size(width, height).liquidGlass(shape, strength, 0.dp, iconRim = true).background(widgetGlassVeil())
+            if (w.data.isEmpty()) Modifier.size(width, height).dockGlass(shape, strength)
             else Modifier.size(width, height).clip(shape).background(Color(0x33000000))
         ) {
             PhotoWidget(w, vm, width, height)
@@ -138,7 +138,7 @@ fun WidgetBody(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, stre
             // Google Play: her görünümde kendi oyun desenli zemini (yazılar beyaz).
             val play = w.kind == WidgetKind.PlayStore
             val frame = if (fill == 0 && !play) {
-                Modifier.size(width, height).liquidGlass(shape, strength, 0.dp, iconRim = true).background(widgetGlassVeil())
+                Modifier.size(width, height).dockGlass(shape, strength)
             } else {
                 // iOS 26 dolu widget: hava durumu gökyüzü renginde, diğerleri açık (beyaz) ya da koyu zemin.
                 val bg = when {
@@ -150,8 +150,7 @@ fun WidgetBody(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, stre
                 // Uygulama Önerileri her görünümde Fotoğraf widget'ıyla AYNI saf Liquid Glass zeminde: önceden renkli
                 // görünümde üstüne yarı saydam beyaz/koyu katman konuyordu; koyu duvar kâğıdında gri bir yama gibi duruyordu.
                 if (w.kind == WidgetKind.Suggestions)
-                    Modifier.size(width, height).liquidGlass(shape, strength, 0.dp, iconRim = true)
-                        .background(widgetGlassVeil())
+                    Modifier.size(width, height).dockGlass(shape, strength)
                 else if (play) Modifier.size(width, height).contactShadow(shape, LocalLauncherSettings.current.glassContactShadow).clip(shape).widgetRim(shape)
                 else Modifier.size(width, height).contactShadow(shape, LocalLauncherSettings.current.glassContactShadow).clip(shape).background(bg).widgetRim(shape)
             }
@@ -543,3 +542,11 @@ internal fun widgetGlassVeil(): Color =
     if (HomeInk.light) Color(0x38FFFFFF)
     else if (LocalLauncherSettings.current.glassTone != "dark") Color(0x1AFFFFFF)
     else Color(0x26000000)
+
+/**
+ * Widget camı = dock camı (HomeContent dock çağrısıyla aynı: iOS merceği, parlak kenar, dock opaklığı, beyaz örtü yok).
+ * Klasörler de bunu kullanır (Drag.kt), böylece dock, widget'lar ve klasörler tek bir cam görünümünde.
+ */
+@Composable
+internal fun Modifier.dockGlass(shape: androidx.compose.ui.graphics.Shape, strength: Float): Modifier =
+    liquidGlass(shape, strength * LocalLauncherSettings.current.dockOpacity, 0.dp, ios = true, brightRim = true, iconRim = true)

@@ -482,8 +482,7 @@ internal fun FolderIcon(
         if (widgetGlassFolder) {
             // Açık tonda klasör, ana ekran widget'larıyla birebir aynı cam (Widgets.kt: aynı çağrı + aynı örtü).
             Modifier.size(icon)
-                .liquidGlass(appShape(icon * LocalLauncherSettings.current.iconCorner), strength, 0.dp, iconRim = true)
-                .background(widgetGlassVeil())
+                .dockGlass(appShape(icon * LocalLauncherSettings.current.iconCorner), strength)
         } else Modifier.size(icon).liquidGlass(
             appShape(icon * LocalLauncherSettings.current.iconCorner), strength * 0.8f, 0.dp, ios = true,
             forceClear = LocalLauncherSettings.current.let { it.clearSurface == "glass" && it.iconStyle == dev.glass.launcher.data.IconStyle.Clear },
