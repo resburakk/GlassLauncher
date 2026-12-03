@@ -119,6 +119,13 @@ internal fun widgetFill(): Int = when (LocalLauncherSettings.current.widgetStyle
 /** Bir widget'ın içeriği. Dış çerçeve (cam, köşe) burada çizilir. */
 @Composable
 fun WidgetBody(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, strength: Float) {
+    // Widget'lar dock'un cam ortamında: dock'un kendi arka plan kopyası (Dock > Bulanıklık) ve mercek ayarları.
+    // Önceden ana ekranın daha bulanık kopyasını kullanıyordu; dock net, widget'ın içi bulanık görünüyordu.
+    DockGlass(force = LocalLauncherSettings.current.glassTone != "dark") { WidgetBodyInner(w, vm, width, height, strength) }
+}
+
+@Composable
+private fun WidgetBodyInner(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, strength: Float) {
     if (w.stack.isNotEmpty()) { WidgetStack(w, vm, width, height, strength); return }
     val shape = widgetShape(widgetCorner())
     when (w.kind) {

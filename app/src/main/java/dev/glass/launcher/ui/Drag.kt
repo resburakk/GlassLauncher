@@ -472,8 +472,8 @@ internal fun FolderIcon(
     // Açık ton: klasör widget'larla aynı cam (Honor tarzı düz buzlu cam denendi, fazla sade bulundu).
     val widgetGlassFolder = LocalLauncherSettings.current.glassTone != "dark"
     val folderBadge = badgeCount(folder.keys.mapNotNull { byKey[it]?.takeIf { a -> !a.isShortcut }?.packageName })
-    // Ana ekran klasörü dock ile aynı cam ortamında (ayar açıksa).
-    DockGlass {
+    // Ana ekran klasörü dock ile aynı cam ortamında: dock'un kendi (daha net) arka plan kopyası ve mercek ayarları.
+    DockGlass(force = widgetGlassFolder) {
     Box(Modifier.size(icon)) {
     Box(
         // Gölgesiz: yarı saydam camın altındaki gölge içeriden kare gibi görünüyordu.
