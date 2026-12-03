@@ -364,7 +364,9 @@ fun TodayPage(
                                         }
                                     ),
                             ) {
-                                WidgetBody(w, vm, ww, wh, settings.glassStrength)
+                                CompositionLocalProvider(LocalLibraryGlass provides true) {
+                                    WidgetBody(w, vm, ww, wh, settings.glassStrength)
+                                }
                                 if (edit) {
                                     // iOS: sol üst köşede "−" ile kaldırma.
                                     Box(

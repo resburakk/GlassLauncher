@@ -121,8 +121,15 @@ internal fun widgetFill(): Int = when (LocalLauncherSettings.current.widgetStyle
 fun WidgetBody(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, strength: Float) {
     // Widget'lar dock'un cam ortamında: dock'un kendi arka plan kopyası (Dock > Bulanıklık) ve mercek ayarları.
     // Önceden ana ekranın daha bulanık kopyasını kullanıyordu; dock net, widget'ın içi bulanık görünüyordu.
-    DockGlass(force = LocalLauncherSettings.current.glassTone != "dark") { WidgetBodyInner(w, vm, width, height, strength) }
+    if (LocalLibraryGlass.current) WidgetBodyInner(w, vm, width, height, strength)
+    else DockGlass(force = LocalLauncherSettings.current.glassTone != "dark") { WidgetBodyInner(w, vm, width, height, strength) }
 }
+
+/**
+ * Widget sayfası (arkası bulanık): widget'lar Uygulama Arşivi kartlarıyla aynı cam — sayfanın bulanık arka planından
+ * örnekler (overlay), panel gücü. Ana ekranda dock camı kullanılır.
+ */
+val LocalLibraryGlass = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
 private fun WidgetBodyInner(w: WidgetItem, vm: LauncherViewModel, width: Dp, height: Dp, strength: Float) {
@@ -556,4 +563,5 @@ internal fun widgetGlassVeil(): Color =
  */
 @Composable
 internal fun Modifier.dockGlass(shape: androidx.compose.ui.graphics.Shape, strength: Float): Modifier =
-    liquidGlass(shape, strength * LocalLauncherSettings.current.dockOpacity, 0.dp, ios = true, brightRim = true, iconRim = true)
+    if (LocalLibraryGlass.current) liquidGlass(shape, LocalLauncherSettings.current.panelGlassStrength, 0.dp, overlay = true)
+    else liquidGlass(shape, strength * LocalLauncherSettings.current.dockOpacity, 0.dp, ios = true, brightRim = true, iconRim = true)
