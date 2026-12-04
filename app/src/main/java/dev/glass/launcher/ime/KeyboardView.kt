@@ -57,6 +57,9 @@ class KeyboardView(ctx: Context, private val host: Host, private val emojiBar: B
     enum class Page { Letters, Numbers, Symbols, Emoji, NumPad, Decimal, Phone, PhoneSym }
     /** Sadece rakam isteyen alanlar (şifre/PIN, kod, tutar, telefon): iPhone'daki 3×4 sayı klavyesi. */
     private val numeric get() = page == Page.NumPad || page == Page.Decimal || page == Page.Phone || page == Page.PhoneSym
+    /** Karakter balonu: yalnızca harf/sembol klavyesinde (sayı tuş takımında tuş parlar). */
+    private val showPreview get() = cfg.preview && page != Page.Emoji && !numeric
+    private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private enum class Shift { Off, On, Caps }
 
     private data class Key(
@@ -307,7 +310,7 @@ class KeyboardView(ctx: Context, private val host: Host, private val emojiBar: B
             var i = 2; while (i < trail.size) { path.lineTo(trail[i], trail[i + 1]); i += 2 }
             c.drawPath(path, stroke)
         }
-        if (!swiping) pressed?.let { if (cfg.preview && it.code == Code.Char && page != Page.Emoji) drawPreview(c, it) }
+        if (!swiping) pressed?.let { if (showPreview && it.code == Code.Char) drawPreview(c, it) }
     }
 
     private val suggRects = Array(3) { RectF() }
@@ -471,7 +474,13 @@ class KeyboardView(ctx: Context, private val host: Host, private val emojiBar: B
         }
         fill.color = base
         c.drawRoundRect(rr, radius, radius, fill)
-        if (isPressed && (k.code != Code.Char || page == Page.Emoji || !cfg.preview)) {
+        if (isPressed && numeric) {
+            // Sayı tuş takımı: balon yok, basılan tuş parlar (beyaz ışıma + aydınlanma).
+            glow.color = if (dark) 0x59FFFFFF else 0xFFFFFFFF.toInt()
+            glow.setShadowLayer(dp(9f), 0f, 0f, if (dark) 0x99FFFFFF.toInt() else 0xE6FFFFFF.toInt())
+            c.drawRoundRect(rr, radius, radius, glow)
+            glow.clearShadowLayer()
+        } else if (isPressed && (k.code != Code.Char || !showPreview)) {
             fill.color = if (dark) 0x40FFFFFF else if (isFn) 0x66FFFFFF else 0x1F000000
             c.drawRoundRect(rr, radius, radius, fill)
         }
