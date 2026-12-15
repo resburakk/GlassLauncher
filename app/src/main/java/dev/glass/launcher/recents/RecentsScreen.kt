@@ -278,9 +278,11 @@ fun RecentsScreen(
                                                 launchAnim.animateTo(1f, tween(if (standalone) 200 else 260))
                                                 // Sistem açılışı TAM EKRANDAN başlasın (küçükten büyüyen beyaz kart olmasın).
                                                 // Ayrı pencerede animasyonsuz: uygulamanın üstünde küçülen eski kart kalıyordu.
+                                                // Honor "animasyonsuz" isteği yok sayıp uygulamayı ortadaki küçük karttan büyütüyordu
+                                                // (tam ekran → bir kare küçük kart → tekrar tam ekran). Tam ekrandan başlayan büyütme
+                                                // görünürde hareketsizdir.
                                                 val opts = runCatching {
-                                                    if (standalone) android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle()
-                                                    else android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
+                                                    android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
                                                 }.getOrNull()
                                                 RecentTasks.open(t.taskId, opts)
                                                 if (standalone) {
