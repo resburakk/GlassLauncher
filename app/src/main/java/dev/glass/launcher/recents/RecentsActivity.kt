@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -28,11 +31,17 @@ class RecentsActivity : ComponentActivity() {
         HighRefresh.apply(this)
         val repo = (application as LauncherApp).wallpaperRepository
         setContent {
-            val bd by produceState<dev.glass.launcher.data.Blurred?>(null) { value = runCatching { repo.loadBlurred() }.getOrNull() }
-            Box(Modifier.fillMaxSize()) {
+            // Önbellekteki bulanık arka plan ilk karede çizilir (launcher öne gelince hazırlanır). Yoksa yüklenir.
+            val bd by produceState(RecentTasks.cachedBlur) {
+                if (value == null) value = runCatching { repo.loadBlurred() }.getOrNull()?.also { RecentTasks.cachedBlur = it }
+            }
+            var hidden by remember { mutableStateOf(false) }
+            // Uygulama açıldı: pencere hiçbir şey çizmez (tema duvar kâğıdı gösteren saydam pencere), kapanırken
+            // uygulamanın üstünde küçülen kart görünmez.
+            if (!hidden) Box(Modifier.fillMaxSize()) {
                 bd?.let { Image(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (bd != null) 0.40f else 0.55f)))
-                RecentsScreen(onClose = { goHome() }, onLaunched = { finishQuiet() }, standalone = true)
+                RecentsScreen(onClose = { goHome() }, onLaunched = { finishQuiet() }, standalone = true, onHide = { hidden = true })
             }
         }
     }
@@ -40,7 +49,10 @@ class RecentsActivity : ComponentActivity() {
     private fun finishQuiet() {
         if (isFinishing) return
         finish()
+        if (android.os.Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+        // Görev sırası değişti: bir sonraki açılış için listeyi ve görüntüleri tazele.
+        RecentTasks.prefetch(applicationContext)
     }
 
     /** Boşluğa dokunma / geri / hepsini kapat: ana ekrana dön. */

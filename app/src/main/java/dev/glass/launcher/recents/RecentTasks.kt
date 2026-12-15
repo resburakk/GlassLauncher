@@ -1,5 +1,7 @@
 package dev.glass.launcher.recents
 
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.os.Build
@@ -243,16 +245,40 @@ object RecentTasks {
 
     /** Son alınan görev listesi ve görüntüleri: ekran açılınca kartlar ilk karede dolu çizilir. */
     @Volatile var cachedList: List<RecentTask> = emptyList()
-        private set
     val cachedShots = java.util.concurrent.ConcurrentHashMap<Int, Bitmap>()
     private val prefetching = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Uygulama simgeleri: başlıkta ilk karede simge olsun (önceden yazı önce, simge sonra geliyordu). */
+    val cachedIcons = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+    /** Ayrı pencerenin bulanık arka planı: ilk karede hazır olsun (önceden her açılışta yeniden hesaplanıyor,
+     *  ilk karelerde siyah/net duvar kâğıdı görünüyordu). */
+    @Volatile var cachedBlur: dev.glass.launcher.data.Blurred? = null
+    @Volatile private var blurStamp = -1L
+
+    fun iconOf(ctx: android.content.Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? =
+        cachedIcons[pkg] ?: runCatching {
+            ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
+        }.getOrNull()?.also { cachedIcons[pkg] = it }
+
+    /** Bulanık duvar kâğıdını (değiştiyse) yeniden hazırlar. Arka plan iş parçacığında çağrılır. */
+    fun refreshBlur(ctx: android.content.Context) {
+        val app = ctx.applicationContext as? dev.glass.launcher.LauncherApp ?: return
+        val f = java.io.File(ctx.filesDir, "wallpaper.img")
+        val stamp = if (f.exists()) f.lastModified() xor f.length() else 0L
+        if (stamp == blurStamp && cachedBlur != null) return
+        runCatching { kotlinx.coroutines.runBlocking { app.wallpaperRepository.loadBlurred() } }.getOrNull()?.let {
+            cachedBlur = it
+            blurStamp = stamp
+        }
+    }
 
     /** Arka planda listeyi ve görüntüleri hazırlar (launcher öne geldiğinde çağrılır). */
     fun prefetch(ctx: android.content.Context) {
         if (!ready() || !prefetching.compareAndSet(false, true)) return
         Thread {
             try {
+                runCatching { refreshBlur(ctx) }
                 val l = list(ctx)
+                l.forEach { iconOf(ctx, it.pkg) }
                 cachedList = l
                 val ids = l.map { it.taskId }.toSet()
                 cachedShots.keys.retainAll(ids)

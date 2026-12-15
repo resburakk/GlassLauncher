@@ -79,17 +79,21 @@ fun RecentsScreen(
     onLaunched: () -> Unit = onClose,
     /** Ayrı pencerede (alttan kaydırma): kartlar daha hızlı gelir, uygulama açılınca pencere hemen kapanır. */
     standalone: Boolean = false,
+    /** Uygulama açıldı, pencere kapanmak üzere: hiçbir şey çizme (kapanırken uygulamanın üstünde küçülen kart kalmasın). */
+    onHide: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val tasks = remember { mutableStateListOf<RecentTask>() }
     val shots = remember { mutableStateMapOf<Int, Bitmap?>() }
-    val icons = remember { mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
+    val icons = remember { mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>().apply { putAll(RecentTasks.cachedIcons) } }
     var loaded by remember { mutableStateOf(false) }
     // Deste konumu: 0 = en son kullanılan kart ortada; 1 = bir önceki ortada …
-    val pos = remember { Animatable(if (standalone) -0.2f else -0.55f) }
+    // Ayrı pencere: telefonun kendi son kullanılanlar ekranı (aynı düzen) bir an önce zaten göründü; kartlar ilk karede
+    // yerinde ve tam görünür çizilir, böylece geçiş fark edilmez (önceden sağdan solarak geliyor, çift görüntü oluyordu).
+    val pos = remember { Animatable(if (standalone) 0f else -0.55f) }
     // Açılış: kartlar sağdan kayarak gelir.
-    val enter = remember { Animatable(0f) }
+    val enter = remember { Animatable(if (standalone) 1f else 0f) }
     var launching by remember { mutableStateOf(-1) }
     val launchAnim = remember { Animatable(0f) }
 
@@ -102,19 +106,19 @@ fun RecentsScreen(
         0
     }
     LaunchedEffect(Unit) {
-        launch { enter.animateTo(1f, tween(if (standalone) 120 else 220)) }
-        launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = if (standalone) 520f else 300f)) }
+        if (!standalone) {
+            launch { enter.animateTo(1f, tween(220)) }
+            launch { pos.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 300f)) }
+        }
         val list = withContext(Dispatchers.IO) {
-            val pm = ctx.packageManager
             val l = RecentTasks.list(ctx)
-            l.forEach { t ->
-                if (!icons.containsKey(t.pkg)) runCatching { icons[t.pkg] = pm.getApplicationIcon(t.pkg).toBitmap(96, 96).asImageBitmap() }
-            }
+            l.forEach { t -> if (!icons.containsKey(t.pkg)) RecentTasks.iconOf(ctx, t.pkg)?.let { icons[t.pkg] = it } }
             l
         }
         // Liste değiştiyse güncelle (sıra korunur).
         if (list.map { it.taskId } != tasks.map { it.taskId }) { tasks.clear(); tasks.addAll(list) }
         loaded = true
+        RecentTasks.cachedList = list
         withContext(Dispatchers.IO) {
             // Önce eksik olanlar düşük çözünürlükte (hızlı), sonra hepsi yüksek çözünürlükte.
             list.forEach { t -> if (shots[t.taskId] == null) RecentTasks.snapshot(t.taskId, lowRes = true)?.let { shots[t.taskId] = it } }
@@ -279,7 +283,15 @@ fun RecentsScreen(
                                                     else android.app.ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle()
                                                 }.getOrNull()
                                                 RecentTasks.open(t.taskId, opts)
-                                                if (standalone) { onLaunched(); return@launch }
+                                                if (standalone) {
+                                                    // Uygulama penceresi üste gelsin, sonra bizimki boş çizilip kapansın: hemen
+                                                    // kapanınca sistem penceremizi uygulamanın üstünde küçülterek kapatıyordu
+                                                    // (açılan uygulamanın üstünde küçük hayalet kart).
+                                                    kotlinx.coroutines.delay(90)
+                                                    onHide()
+                                                    kotlinx.coroutines.delay(48)
+                                                    onLaunched(); return@launch
+                                                }
                                                 // Katman, uygulama gerçekten öne gelince (launcher durunca) kapanır; önceden hemen
                                                 // kapanıyor, uygulama çizilene kadar boş duvar kâğıdı görünüyordu. Yedek: 1,5 sn.
                                                 kotlinx.coroutines.delay(1500)
