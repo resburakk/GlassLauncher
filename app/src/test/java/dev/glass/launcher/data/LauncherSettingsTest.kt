@@ -15,7 +15,7 @@ class LauncherSettingsTest {
     }
 
     @Test fun fromJson_missingFields_useDefaults_andClamp() {
-        val s = LauncherSettings.fromJson(JSONObject("""{"columns": 12, "iconScale": 9, "metricsVersion": 2}"""))
+        val s = LauncherSettings.fromJson(JSONObject("""{"columns": 12, "iconScale": 9, "metricsVersion": 2, "iosLookVersion": 1}"""))
         assertEquals(6, s.columns)
         assertEquals(1.4f, s.iconScale)
         assertEquals(LauncherSettings().iconStyle, s.iconStyle)
@@ -28,10 +28,20 @@ class LauncherSettingsTest {
     }
 
     @Test fun oldMetrics_areResetToNewDefaults_otherSettingsKept() {
-        val s = LauncherSettings.fromJson(JSONObject("""{"iconScale": 1.3, "labelSize": 10, "theme": "Dark"}"""))
+        val s = LauncherSettings.fromJson(JSONObject("""{"iconScale": 1.3, "labelSize": 10, "theme": "Dark", "iosLookVersion": 1}"""))
         assertEquals(1f, s.iconScale)
         assertEquals(LauncherSettings().labelSize, s.labelSize)
         assertEquals(ThemeMode.Dark, s.theme)
+    }
+
+    @Test fun oldSettings_getIosLookOnce() {
+        val s = LauncherSettings.fromJson(JSONObject("""{"metricsVersion": 2, "theme": "Dark", "glassRimGlow": 0.2}"""))
+        assertEquals(0.966f, s.iconScale)
+        assertEquals(0.8f, s.glassRimGlow)
+        assertEquals(ThemeMode.Dark, s.theme)
+        // İkinci okumada (sürüm yazıldı) kullanıcı değişikliği korunur.
+        val again = LauncherSettings.fromJson(JSONObject(s.copy(glassRimGlow = 0.5f).toJson().toString()))
+        assertEquals(0.5f, again.glassRimGlow)
     }
 
     @Test fun newFields_roundTrip() {
