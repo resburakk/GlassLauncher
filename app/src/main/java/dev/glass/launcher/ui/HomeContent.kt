@@ -824,7 +824,7 @@ private fun SearchPill(m: HomeMetrics, strength: Float, alpha: () -> Float, onCl
         // iOS 26 ölçümü: büyüteç ve yazı ince, beyazın ~%80'i; büyüteç yazının yanında küçük.
         val ink = if (HomeInk.light) HomeInk.soft else Color.White.copy(alpha = 0.82f)
         SearchGlyph(ink, m.pt * 9.5f * k)
-        Spacer(Modifier.width(m.pt * 5f * k))
+        Spacer(Modifier.width(m.pt * 4.4f * k))
         Text(
             "Ara", color = ink,
             fontSize = (LocalLauncherSettings.current.pillTextSize * pt * k).sp,

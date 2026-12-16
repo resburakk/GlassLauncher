@@ -28,6 +28,14 @@ uniform float2 pos;
 // Işık yönü (birim vektör, dışa bakan normal ile karşılaştırılır) ve karşı kenar yansıması.
 uniform float2 light;
 uniform float back;
+// iOS 26 camı arkasındaki rengi canlandırır (doygunluk çarpanı; 1 = değişmez).
+uniform float sat;
+
+half4 vib(half4 c) {
+    half l = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
+    c.rgb = clamp(mix(half3(l), c.rgb, half(sat)), half3(0.0), half3(1.0));
+    return c;
+}
 
 // Şeffaf camda net görüntü çok hafif yumuşatılır (9 örnek); buzlu camda girdi zaten bulanıktır.
 half4 sampleAt(float2 p) {
@@ -75,7 +83,7 @@ half4 main(float2 coord0) {
         // Bandın yeri camın GERÇEK şekline göre (daha yuvarlak yardımcı şekil içeride ikinci bir hat gibi
         // görünüyordu); yardımcı şekil yalnızca bükülme yönü için (köşede yön yumuşak dönsün, kırışma olmasın).
         float dr = sdRoundRect(p, c, r);
-        if (dr > 0.0) return sampleAt(origin + coord0);
+        if (dr > 0.0) return vib(sampleAt(origin + coord0));
         float ti = clamp(1.0 + dr / max(edge, 1.0), 0.0, 1.0);
         float tt = clamp(ti, 0.0, 0.999);
         float slope = 1.0 - sqrt(1.0 - tt * tt);
@@ -83,7 +91,7 @@ half4 main(float2 coord0) {
         // iOS 26 ekran görüntüsüyle karşılaştırıldı: kenar bandında görüntü İÇERİDEN alınır (arkadaki bir çizgi
         // kenara yaklaştıkça camın içine doğru kıvrılır). Dışarıdan almak yansımayı ters gösteriyordu.
         float2 src2 = coord0 - n * slope * strength;
-        half4 c2 = sampleAt(origin + src2);
+        half4 c2 = vib(sampleAt(origin + src2));
         // Yönlü parlama: ışık sol üstten; eğimin en dik yerinde ince bir çizgi (sol üst ve sağ alt kenar).
         float ld = dot(n, light);
         float lit = pow(max(ld, 0.0), 1.6) + back * pow(max(-ld, 0.0), 1.6);
@@ -94,7 +102,7 @@ half4 main(float2 coord0) {
     // Kenarda içeriden örnekle (mercek), tüm yüzeyde çok hafif büyütme.
     float2 src = coord0 - n * k * strength;
     src = (pos + c) + (src - (pos + c)) * 0.985;
-    half4 col = sampleAt(origin + src);
+    half4 col = vib(sampleAt(origin + src));
     col.rgb = min(col.rgb + half3(k * glow * corner), half3(1.0));
     return col;
 }
@@ -108,6 +116,8 @@ object GlassLens {
     /** Işık yönü (derece, 0 üst, saat yönünde) ve karşı kenar yansıması (Ayarlar > Liquid Glass). */
     @Volatile var lightAngle: Float = 315f
     @Volatile var lightBack: Float = 0.3f
+    /** Cam arkasındaki renk canlılığı (iOS 26: arkadaki renkler camda biraz daha doygun görünür). */
+    @Volatile var vibrancy: Float = 1.3f
     /** Alt temas gölgesi (simgeler bunu okur; diğer camlar ayarı doğrudan okur). */
     @Volatile var contactShadow: Float = 0.5f
     /** Simgelerin temas gölgesi (iOS 26: yok). */
@@ -139,6 +149,7 @@ object GlassLens {
         val rad = Math.toRadians(lightAngle.toDouble())
         s.setFloatUniform("light", kotlin.math.sin(rad).toFloat(), -kotlin.math.cos(rad).toFloat())
         s.setFloatUniform("back", lightBack)
+        s.setFloatUniform("sat", vibrancy)
         if (ios) {
             // Kalın kenar: bant kısa kenarın ayarlanan oranı (en çok 44 dp), bükülme bandın ~%90'ı kadar dışarıdan.
             val edgeI = minOf(m * edgeFraction, 44f * density)

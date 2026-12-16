@@ -574,6 +574,10 @@ fun HomeScreen(
     GlassLens.edgeFrac = settings.glassEdgeWidth
     GlassLens.lightAngle = settings.glassLightAngle
     GlassLens.lightBack = settings.glassLightBack
+    GlassLens.vibrancy = settings.glassVibrancy
+    // Seçilen yazı tipi (ör. SF Pro) dosyadan yüklenir; değişince bütün yazılar yeniden çizilir.
+    val fontCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(settings.fontFile) { UserFont.load(fontCtx, settings.fontFile) }
     GlassLens.contactShadow = settings.glassContactShadow
     GlassLens.iconShadow = settings.iconShadow
     // Arşiv/arama/widget sayfasının bulanık arka planı (oradaki camlar bunu büker); aşağıda hazırlanır.

@@ -138,8 +138,8 @@ data class HomeMetrics(
             val dockCornerR = dockH * (if (s.dockCorner < 0f) 0.378f else s.dockCorner)
 
             // Arama hapı ve satır sayısı: hap, simge dizisinin altı ile dock arasında simetrik durur.
-            val pillW = u * 77f * s.pillScale
-            val pillH = u * 29f * s.pillScale
+            val pillW = u * 57.4f * s.pillScale
+            val pillH = u * 29.2f * s.pillScale
             val minGap = u * 14f
             val avail = dockTop - minGap * 2f - pillH - firstTop - icon - labelBlock
             val fit = (avail / pitchY).toInt() + 1
@@ -187,8 +187,8 @@ data class HomeMetrics(
             val pitchX = max(min((gridW - icon - u * 24f) / (cols - 1).coerceAtLeast(1).toFloat(), wantPitch * 1.5f), icon + 2.dp)
             val marginX = gridX + (gridW - icon - pitchX * (cols - 1).toFloat()) / 2f
 
-            val pillW = u * 77f * s.pillScale
-            val pillH = u * 29f * s.pillScale
+            val pillW = u * 57.4f * s.pillScale
+            val pillH = u * 29.2f * s.pillScale
             val pillCenterY = height - bottomGap - pillH / 2f
             val firstTop = top + u * 4f
             val minPitchY = max(u * 92f * s.vSpacing, icon + labelBlock + u * 4f)

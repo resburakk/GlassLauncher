@@ -964,6 +964,7 @@ private fun GlassPage(vm: LauncherViewModel, s: LauncherSettings, onChange: ((La
         RowDivider()
         SliderRow("Dolgu yoğunluğu (saydamlık)", pct(s.glassOpacity), s.glassOpacity, 0f..2f, default = Def.glassOpacity) { v -> onChange { it.copy(glassOpacity = v) } }
     }
+    IosMatchGroup(s, onChange)
     SystemWallpaperSyncGroup(vm, s, onChange)
     Group("iOS 26 / 27 efektleri") {
         SliderRow("Kenar kırılması (mercek)", if (s.glassRefraction < 0.01f) "Kapalı" else pct(s.glassRefraction), s.glassRefraction, 0f..1f, default = Def.glassRefraction) { v ->
@@ -2025,4 +2026,51 @@ private fun RecentsTestGroup() {
         }
     }
     Footer("Kendi son kullanılanlar ekranımız için deneme. Shizuku çalışırken \"Dene\"ye bas: son açılan uygulamaların listesi ve ilk dördünün görüntüsü gelmeli. Bir görüntüye dokununca o uygulama kaldığı yerden açılmalı.")
+}
+
+
+/**
+ * iOS 26 eşitleme: renk canlılığı, bütün ölçüleri iDroid (iPhone 14) ölçümüne çeken düğme ve yazı tipi seçimi
+ * (SF Pro gibi bir yazı tipi dosyası telefondan seçilir; launcher'ın her yerinde kullanılır).
+ */
+@Composable
+private fun IosMatchGroup(s: LauncherSettings, onChange: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val dir = java.io.File(ctx.filesDir, "fonts").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val names = uris.mapIndexedNotNull { i, uri ->
+            runCatching {
+                val raw = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "font$i.ttf"
+                val name = raw.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                ctx.contentResolver.openInputStream(uri)!!.use { inp -> java.io.File(dir, name).outputStream().use { inp.copyTo(it) } }
+                name
+            }.getOrNull()
+        }
+        if (names.isNotEmpty()) onChange { it.copy(fontFile = names.joinToString(",")) }
+    }
+    Group("iOS 26 ile birebir") {
+        SliderRow("Renk canlılığı (cam arkası)", "×${"%.2f".format(s.glassVibrancy)}", s.glassVibrancy, 1f..1.6f, default = 1.3f) { v ->
+            onChange { it.copy(glassVibrancy = v) }
+        }
+        RowDivider()
+        ActionRow("Bütün ölçüleri iOS 26'ya eşitle") { onChange { it.withIosLook() } }
+        RowDivider()
+        ActionRow(if (s.fontFile.isEmpty()) "Yazı tipi seç (SF Pro dosyaları)" else "Yazı tipi: ${s.fontFile.split(",").size} dosya · değiştir") {
+            runCatching { pick.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "*/*")) }
+        }
+        if (s.fontFile.isNotEmpty()) {
+            RowDivider()
+            ActionRow("Yerleşik yazı tipine dön (Inter)", destructive = true) {
+                java.io.File(ctx.filesDir, "fonts").listFiles()?.forEach { it.delete() }
+                onChange { it.copy(fontFile = "") }
+            }
+        }
+    }
+    Footer(
+        "Yazı tipi: SF Pro Text / Display dosyalarını (.otf veya .ttf; Regular, Medium, Semibold, Bold…) birlikte seç. " +
+            "Ağırlık dosya adından anlaşılır. Tek bir değişken yazı tipi dosyası da seçilebilir."
+    )
 }

@@ -201,6 +201,10 @@ data class LauncherSettings(
     val glassEdgeDark: Float = 0f,
     /** Genel şeffaflık (iOS 27 / MagicOS 11 kaydırıcısı): 0 çok şeffaf … 0.5 dengeli … 1 renkli. */
     val glassTint: Float = 0.5f,
+    /** Cam arkasındaki renk canlılığı (iOS 26: arkadaki renkler camda daha doygun): 1 = değişmez … 1,6. */
+    val glassVibrancy: Float = 1.3f,
+    /** Kullanıcının seçtiği yazı tipi dosyası (filesDir altında, "" = yerleşik Inter). SF Pro buradan yüklenir. */
+    val fontFile: String = "",
     /** Sistem duvar kâğıdı kendiliğinden launcher kopyası olarak alınır ("Tüm dosyalara erişim" izni gerekir). */
     val syncSystemWallpaper: Boolean = true,
     /** Cam stili: "clear" (iOS 26 Şeffaf: arkası net, kenarda mercek) veya "frosted" (buzlu, bulanık). */
@@ -281,6 +285,7 @@ data class LauncherSettings(
         glassContactShadow = glassContactShadow.coerceIn(0f, 1f),
         glassEdgeDark = glassEdgeDark.coerceIn(0f, 1f),
         glassTint = glassTint.coerceIn(0f, 1f),
+        glassVibrancy = glassVibrancy.coerceIn(1f, 1.6f),
         searchSuggestLabelSize = searchSuggestLabelSize.coerceIn(8f, 18f),
         searchSuggestLabelWeight = searchSuggestLabelWeight.coerceIn(300f, 700f),
         wallpaperTarget = wallpaperTarget.takeIf { it in setOf("home", "lock", "both") } ?: "both",
@@ -368,6 +373,7 @@ data class LauncherSettings(
         put("cornerSmoothing", cornerSmoothing.toDouble()); put("iconRimGlow", iconRimGlow.toDouble()); put("iconShadow2", iconShadow.toDouble()); put("iconSaturation", iconSaturation.toDouble())
         put("editButtonTextSize", editButtonTextSize.toDouble()); put("editButtonWeight", editButtonWeight.toDouble())
         put("metricsVersion", METRICS_VERSION)
+        put("iosLookVersion", IOS_LOOK_VERSION); put("glassVibrancy", glassVibrancy.toDouble()); put("fontFile", fontFile)
         put("glassStrength", glassStrength.toDouble()); put("theme", theme.name)
         put("launcherWallpaper", launcherWallpaper); put("wallpaperDim", wallpaperDim.toDouble())
         put("animSpeed", animSpeed.toDouble())
@@ -520,6 +526,8 @@ data class LauncherSettings(
                 iconSaturation = f("iconSaturation", d.iconSaturation),
                 editButtonTextSize = f("editButtonTextSize", d.editButtonTextSize),
                 editButtonWeight = f("editButtonWeight", d.editButtonWeight),
+                glassVibrancy = f("glassVibrancy", d.glassVibrancy),
+                fontFile = o.optString("fontFile", d.fontFile),
             ).let { loaded ->
                 if (o.optInt("metricsVersion", 1) >= METRICS_VERSION) loaded
                 else loaded.copy(
@@ -527,9 +535,28 @@ data class LauncherSettings(
                     labelGap = d.labelGap, labelSize = d.labelSize, rows = d.rows,
                     dockHeight = d.dockHeight, dockWidth = d.dockWidth, dockBottom = d.dockBottom,
                 )
-            }.sanitized()
+            }.let { if (o.optInt("iosLookVersion", 0) >= IOS_LOOK_VERSION) it else it.withIosLook() }.sanitized()
         }
+
+        /** iOS 26 eşitleme sürümü: eski kayıtlar bir kez [withIosLook] ile güncellenir. */
+        const val IOS_LOOK_VERSION = 1
     }
+
+    /**
+     * iDroid (iPhone 14, iOS 26) kaydıyla aynı duvar kâğıdında piksel piksel ölçülen değerler (592 px genişlikte;
+     * 1 u = ekran/402 = 1,4726 px). Ölçüler: simge 92,5 px, sütun adımı 136,5 px, satır adımı 147,5 px, dock 25…566 px
+     * ve 1105…1254 px, Ara hapı 84,5 × 43 px (merkez y = 1053), menü satırı 62 px / genişlik 360 px / yazı büyük
+     * harf yüksekliği 19,3 px, klasör başlığı ≈ 50 px kalın.
+     */
+    fun withIosLook(): LauncherSettings = copy(
+        iconScale = 0.966f, hSpacing = 1.0076f, vSpacing = 0.9966f,
+        dockWidth = 0.9975f, dockHeight = 0.9947f, dockBottom = 17.66f,
+        pillScale = 1f, pillOffset = -6.7f, pillTextSize = 10.9f, pillTextWeight = 500f,
+        glassRimGlow = 0.8f, glassLightBack = 0.75f, glassContactShadow = 0f, glassVibrancy = 1.3f,
+        glassRimWidth = 1.1f,
+        menuWidth = 244f, menuRowHeight = 42f, menuTextSize = 18f, menuOpacity = 0.42f, menuCorner = 30f,
+        openFolderTitleSize = 34f,
+    )
 }
 
 /**

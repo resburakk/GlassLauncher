@@ -22,8 +22,57 @@ import dev.glass.launcher.R
  * iOS 26'nın SF Pro fontu Apple lisansı gereği Apple dışı platformlarda dağıtılamaz; Inter, SF Pro'ya
  * biçim ve ölçü olarak en yakın açık lisanslı yazı tipidir. Değişken font tek dosyadan tüm ağırlıkları verir.
  */
+/**
+ * Kullanıcının telefondan seçtiği yazı tipi dosyaları (ör. SF Pro). Ayarlar > Görünüm > Yazı tipi.
+ * Dosyalar filesDir/fonts altına kopyalanır; ağırlık dosya adından anlaşılır (Thin…Black) ya da tek dosya
+ * değişken yazı tipiyse bütün ağırlıklar ondan üretilir. Seçilen yazı tipi tüm launcher'da kullanılır.
+ */
+object UserFont {
+    var family by mutableStateOf<FontFamily?>(null)
+        private set
+    private var loadedKey: String? = null
+
+    fun weightOf(name: String): Int {
+        val n = name.lowercase()
+        return when {
+            "ultralight" in n || "extralight" in n -> 200
+            "thin" in n -> 100
+            "light" in n -> 300
+            "semibold" in n || "demibold" in n -> 600
+            "extrabold" in n || "heavy" in n -> 800
+            "black" in n -> 900
+            "bold" in n -> 700
+            "medium" in n -> 500
+            else -> 400
+        }
+    }
+
+    /** [spec]: virgülle ayrılmış dosya adları (filesDir/fonts içinde). Boşsa yerleşik Inter. */
+    @OptIn(ExperimentalTextApi::class)
+    fun load(ctx: android.content.Context, spec: String) {
+        if (spec == loadedKey) return
+        loadedKey = spec
+        val files = spec.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            .map { java.io.File(java.io.File(ctx.filesDir, "fonts"), it) }.filter { it.exists() && it.length() > 0 }
+        family = if (files.isEmpty()) null else runCatching {
+            // İtalik dosyalar alınmaz (launcher'da italik yazı yok).
+            val upright = files.filter { "italic" !in it.name.lowercase() }.ifEmpty { files }
+            val fonts = if (upright.size == 1) {
+                // Tek dosya: değişken yazı tipi olabilir; her ağırlık aynı dosyadan (değişken değilse aynı görünür).
+                listOf(100, 200, 300, 400, 500, 600, 700, 800, 900).map { w ->
+                    Font(upright[0], weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+                }
+            } else upright.map { f -> Font(f, weight = FontWeight(weightOf(f.name))) }
+            FontFamily(fonts)
+        }.getOrNull()
+    }
+}
+
+/** Uygulama yazı tipi: kullanıcı bir yazı tipi seçtiyse o (ör. SF Pro), yoksa Inter. */
+val AppFont: FontFamily get() = UserFont.family ?: InterFont
+
 @OptIn(ExperimentalTextApi::class)
-val AppFont: FontFamily = FontFamily(
+val InterFont: FontFamily = FontFamily(
     listOf(300, 400, 500, 600, 700).map { w ->
         Font(
             R.font.inter,
