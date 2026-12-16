@@ -177,14 +177,21 @@ fun WeatherWidget(w: WidgetItem) {
     }
     val big = w.spanY >= 4
     val wide = w.spanX >= 4
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    // iDroid ölçümü (aynı duvar kâğıdı, 2× büyütme): şehir adı ≈%76 boyda ve orta kalınlıkta, yanında konum oku;
+    // sıcaklık ≈%92 boyda ve daha ince; alt satırlar ≈%93; yazılar 2,5 px daha yukarıda başlar.
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    data.city.ifEmpty { "Konumum" }, color = wi.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    fontFamily = AppFont, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text("${data.temp}°", color = wi.primary, fontSize = if (wide) 44.sp else 40.sp, fontWeight = FontWeight.Light, fontFamily = AppFont)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        data.city.ifEmpty { "Konumum" }, color = wi.primary, fontSize = 11.6.sp, fontWeight = FontWeight.Medium,
+                        fontFamily = AppFont, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    LocationArrow(wi.primary, 9.dp)
+                }
+                Text("${data.temp}°", color = wi.primary, fontSize = if (wide) 40.sp else 36.6.sp, fontWeight = FontWeight.Light, fontFamily = AppFont,
+                    lineHeight = if (wide) 44.sp else 40.sp)
             }
             if (wide) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -197,8 +204,8 @@ fun WeatherWidget(w: WidgetItem) {
         if (!wide) {
             Spacer(Modifier.weight(1f))
             SkyGlyph(data.sky, data.day, 22.dp)
-            Text(data.sky.title, color = wi.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = AppFont, maxLines = 1)
-            Text("Y:${data.max}° D:${data.min}°", color = wi.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = AppFont)
+            Text(data.sky.title, color = wi.primary, fontSize = 12.1.sp, fontWeight = FontWeight.Medium, fontFamily = AppFont, maxLines = 1)
+            Text("Y:${data.max}° D:${data.min}°", color = wi.primary, fontSize = 12.1.sp, fontWeight = FontWeight.Medium, fontFamily = AppFont)
             return@Column
         }
         Spacer(Modifier.weight(1f))
@@ -323,12 +330,13 @@ private fun skyGradient(sky: Sky, phase: SkyPhase): Pair<Color, Color> = when (s
     Sky.Clear -> when (phase) {
         SkyPhase.Day -> c(0xFF3F6FB3) to c(0xFF5B8FD1)
         SkyPhase.Dusk -> c(0xFF33427F) to c(0xFFE58A5F)
-        SkyPhase.Night -> c(0xFF0A1433) to c(0xFF22386A)
+        // iDroid (iOS 26) gece ölçümü: üst 33,34,54 → alt 49,58,83 (önceki lacivert fazla doygundu).
+        SkyPhase.Night -> c(0xFF1E1F33) to c(0xFF333C57)
     }
     Sky.PartlyCloudy -> when (phase) {
         SkyPhase.Day -> c(0xFF4572B0) to c(0xFF6A93C9)
         SkyPhase.Dusk -> c(0xFF3F4677) to c(0xFFC98468)
-        SkyPhase.Night -> c(0xFF101A35) to c(0xFF2B3B60)
+        SkyPhase.Night -> c(0xFF20233A) to c(0xFF353F5A)
     }
     Sky.Cloudy -> when (phase) {
         SkyPhase.Day -> c(0xFF566C88) to c(0xFF7489A3)
@@ -492,4 +500,21 @@ fun WeatherBackdrop(dark: Boolean, modifier: Modifier = Modifier) {
             drawRect(Brush.verticalGradient(listOf(Color(0x00000000), Color(0x1F000000)), h * 0.45f, h))
         }
     })
+}
+
+
+/** iOS hava durumu widget'ındaki konum oku (SF Symbols "location.fill" benzeri, sağ üste bakan dolu ok). */
+@Composable
+private fun LocationArrow(color: Color, size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width; val h = this.size.height
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.98f, h * 0.02f)
+            lineTo(w * 0.58f, h * 0.98f)
+            lineTo(w * 0.46f, h * 0.54f)
+            lineTo(w * 0.02f, h * 0.42f)
+            close()
+        }
+        drawPath(p, color)
+    }
 }

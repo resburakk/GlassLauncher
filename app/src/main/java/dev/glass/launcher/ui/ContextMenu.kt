@@ -76,6 +76,8 @@ data class MenuRequest(
     val iconRect: Rect,
     val cellRect: Rect,
     val iconDp: androidx.compose.ui.unit.Dp,
+    /** Düzenleme modundaki "–" rozetinden: uygulamada doğrudan kaldırma onayı açılır (iOS gibi). */
+    val confirm: Boolean = false,
 )
 
 /** Menü satırı. */
@@ -249,7 +251,7 @@ fun ContextMenuOverlay(
     }
 
     // iOS gibi: "Uygulamayı Kaldır" önce sorar (Sil / Ana Ekrandan Kaldır / Vazgeç).
-    var confirmRemove by remember { mutableStateOf(false) }
+    var confirmRemove by remember(req) { mutableStateOf(req.confirm) }
 
     val menuSettings = LocalLauncherSettings.current
     // iOS 26 gibi sade menü: sık kullanılanlar görünür, az kullanılanlar "Diğer" alt menüsünde (menünün içinde açılır).

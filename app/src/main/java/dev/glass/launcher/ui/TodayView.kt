@@ -211,7 +211,8 @@ fun TodayPage(
         val contentW = hm.widgetWidth(columns)
         val smallW = hm.widgetWidth(2)
         val gapX = contentW - smallW * 2f
-        val gapY = (hm.pitchX - hm.icon).coerceAtLeast(12.dp)
+        // iDroid ölçümü: Bugün sayfasında satırlar arası boşluk yan yana iki widget arasındaki boşlukla aynı (34 px).
+        val gapY = gapX.coerceAtLeast(12.dp)
         var dragId by remember { mutableStateOf<String?>(null) }
         var dragOffset by remember { mutableStateOf(Offset.Zero) }
         // En üstteyken aşağı çekince arama açılır (klavyeyle), iOS gibi. Sayfa aşağı kaydırılmışsa önce yukarı kayar.

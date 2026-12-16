@@ -151,6 +151,10 @@ class DropBridge {
     var currentPageIds by mutableStateOf<List<String>>(emptyList())
     /** Ana ekran sayfa sayısı. */
     var homePageCount by mutableStateOf(1)
+    /** Görünen ana ekran sayfası (düzenleme modundaki nokta hapı için). */
+    var homePageNow by mutableStateOf(0)
+    /** Düzenleme modundaki "–" rozeti: kaldırma onayıyla menü açar (HomeScreen atar). */
+    var requestRemove: ((MenuRequest) -> Unit)? = null
 }
 
 /**
@@ -256,7 +260,8 @@ fun HomeScreen(
     val scrim by animateFloatAsState(
         when {
             // Klasör iOS'taki gibi açık tonlu: arka plan bulanık ama neredeyse karartılmaz.
-            overlay == Overlay.Folder -> 0.06f
+            // iDroid ölçümü (aynı duvar kâğıdı): klasör açıkken arka plan ana ekranın ≈%82'si parlaklıkta.
+            overlay == Overlay.Folder -> 0.18f
             // Arşiv kategorisi tam ekran açılır: iOS 26'daki gibi arka plan bulanık ve biraz koyulaşmış.
             overlay == Overlay.Group -> 0.22f
             // Arama (iOS Spotlight gibi): koyuluk bulanıklıktan gelir, karartma çok hafif.
@@ -618,6 +623,27 @@ fun HomeScreen(
             rootH = rootSize.height.toFloat(),
         ),
     ) {
+    // iOS 26: açık klasörde ve düzenleme modunda durum çubuğu (saat, pil) gizlenir.
+    val barView = androidx.compose.ui.platform.LocalView.current
+    val hideStatusBar = editMode || overlay == Overlay.Folder
+    LaunchedEffect(hideStatusBar) {
+        val w = (barView.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        runCatching {
+            androidx.core.view.WindowCompat.getInsetsController(w, barView).apply {
+                if (hideStatusBar) hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+                else show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            }
+        }
+    }
+    // "–" rozeti: menü, uygulamada doğrudan "Uygulamayı Kaldır" onayıyla açılır.
+    bridge.requestRemove = { req ->
+        if (overlay == Overlay.None) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            openFolderId = null
+            menu = req
+            overlay = Overlay.Menu
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -1099,8 +1125,10 @@ fun HomeScreen(
         AnimatedVisibility(
             overlay == Overlay.Folder && openFolder != null,
             // iOS gibi: klasör simgesinin yerinden yayla büyüyerek açılır, kapanırken oraya küçülür.
-            enter = scaleIn(motion.bouncy(), initialScale = 0.2f, transformOrigin = folderOrigin) + fadeIn(motion.tween(180)),
-            exit = scaleOut(motion.tween(220), targetScale = 0.2f, transformOrigin = folderOrigin) + fadeOut(motion.tween(200)),
+            // iOS 26 (iDroid, 20 kare/sn ölçüm): panel ≈0,5 sn'de hafif esneyerek oturur, arka plan ≈0,3 sn'de
+            // bulanıklaşır; kapanış ≈0,35 sn. Önceki açılış ≈0,15 sn'de bitiyordu (4 kat hızlı).
+            enter = scaleIn(motion.spring(damping = 0.78f, stiffness = 190f), initialScale = 0.16f, transformOrigin = folderOrigin) + fadeIn(motion.tween(300)),
+            exit = scaleOut(motion.spring(damping = 0.92f, stiffness = 300f), targetScale = 0.16f, transformOrigin = folderOrigin) + fadeOut(motion.tween(300)),
         ) {
             MeasureFrames(transition.isRunning, "Son açılış (klasör)")
             folderHolder[0]?.let { f ->
@@ -1287,8 +1315,10 @@ fun HomeScreen(
 
         // Düzenleme modu düğmeleri: durum çubuğu ile ilk simge satırının TAM ortasında, köşelerinden
         // yayla açılır; arkaları yalnızca kendileri bulanık cam.
-        val btnH = 30.dp
-        val btnY = homeMetrics?.let { (statusTopDp + it.firstTop) / 2f - btnH / 2f } ?: (statusTopDp + 8.dp)
+        // iOS 26 (iDroid ölçümü): düzenleme modunda durum çubuğu gizlenir, düğmeler onun yerinde: ✓ hapı 63 × 27 u,
+        // merkezi üstten 32,6 u.
+        val btnH = LocalPt.current * 27f
+        val btnY = LocalPt.current * 32.6f - btnH / 2f
         var pagesEditor by remember { mutableStateOf(false) }
         var customizeSheet by remember { mutableStateOf(false) }
         LaunchedEffect(editMode) { if (!editMode) { pagesEditor = false; customizeSheet = false } }
@@ -1317,11 +1347,8 @@ fun HomeScreen(
                 enter = scaleIn(motion.bouncy(), initialScale = 0.5f) + fadeIn(motion.tween(160)),
                 exit = scaleOut(motion.tween(140), targetScale = 0.6f) + fadeOut(motion.tween(120)),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Seç", settings.glassStrength, hm.pillH) { selection.start() }
-                    // iOS gibi: sayfalar önizlemelerle düzenlenir (gizle/göster, sırala, gizliyi sil).
-                    GlassButton("Sayfalar", settings.glassStrength, hm.pillH) { pagesEditor = true }
-                }
+                // iOS 26: "Ara" yerine sayfa noktaları cam hapın içinde; dokununca Sayfaları Düzenle açılır.
+                PageDotsPill(bridge.homePageCount, bridge.homePageNow, hm.pillH, settings.glassStrength) { pagesEditor = true }
             }
         }
         // Çoklu seçim işlem çubuğu
@@ -1372,7 +1399,7 @@ fun HomeScreen(
             enter = scaleIn(motion.bouncy(), initialScale = 0.4f, transformOrigin = TransformOrigin(0f, 0f)) + fadeIn(motion.tween(160)),
             exit = scaleOut(motion.tween(160), targetScale = 0.6f, transformOrigin = TransformOrigin(0f, 0f)) + fadeOut(motion.tween(140)),
         ) {
-            GlassButton("+", settings.glassStrength, btnH) { plusMenu = !plusMenu }
+            GlassButton("", settings.glassStrength, btnH, glyph = Glyph.Pencil, width = LocalPt.current * 50f) { plusMenu = !plusMenu }
         }
         // "+" menüsü: düğmenin altından aşağı doğru açılan Liquid Glass menü (basılı tutma menüsüyle aynı cam).
         if (plusMenu && showEditBar) {
@@ -1380,7 +1407,8 @@ fun HomeScreen(
         }
         AnimatedVisibility(
             plusMenu && showEditBar,
-            modifier = Modifier.align(Alignment.TopStart).offset(x = 16.dp, y = btnY + btnH + 10.dp),
+            // iOS: menü sol üstte, ekranın 39 u içinde, üstten 62,5 u.
+            modifier = Modifier.align(Alignment.TopStart).offset(x = LocalPt.current * 39f, y = LocalPt.current * 62.5f),
             enter = scaleIn(motion.bouncy(), initialScale = 0.3f, transformOrigin = TransformOrigin(0f, 0f)) + fadeIn(motion.tween(140)),
             exit = scaleOut(motion.tween(150), targetScale = 0.5f, transformOrigin = TransformOrigin(0f, 0f)) + fadeOut(motion.tween(120)),
         ) {
@@ -1393,22 +1421,30 @@ fun HomeScreen(
             val plusDark = menuDarkNow()
             val ink = menuInk(plusDark)
             val rowH = u * settings.menuRowHeight
-            Box(Modifier.width(u * 230f)) {
+            Box(Modifier.width(u * settings.menuWidth)) {
                 BlurBackdrop(corner, Modifier.matchParentSize(), shape = appShape(corner), alpha = { vis }, menuBlur = true)
                 Column(
                     Modifier
-                        .width(u * 230f)
+                        .width(u * settings.menuWidth)
                         .menuGlass(appShape(corner), settings.menuOpacity, plusDark)
                         .pointerInput(Unit) { detectTapGestures { } }
                 ) {
-                    MenuRow("Widget Ekle", ink, rowH, padTop = u * 6f, leading = { GlyphIcon(Glyph.Widget, ink, u * 22f) }) {
+                    // iOS 26 sırası ve adları (iDroid): Araç Takımı Ekle, Özelleştir, Duvar Kâğıdını Düzenle,
+                    // Sayfaları Düzenle. Launcher'a özel Seç ve Ayarlar en altta.
+                    MenuRow("Araç Takımı Ekle", ink, rowH, padTop = u * 6f, leading = { GlyphIcon(Glyph.Widget, ink, u * 22f) }) {
                         plusMenu = false; overlay = Overlay.Widgets
                     }
                     MenuRow("Özelleştir", ink, rowH, leading = { GlyphIcon(Glyph.Edit, ink, u * 22f) }) {
                         plusMenu = false; customizeSheet = true
                     }
-                    MenuRow("Duvar Kâğıdı", ink, rowH, leading = { GlyphIcon(Glyph.Wallpaper, ink, u * 22f) }) {
+                    MenuRow("Duvar Kâğıdını Düzenle", ink, rowH, leading = { GlyphIcon(Glyph.Wallpaper, ink, u * 22f) }) {
                         plusMenu = false; wallpaperSheet = true
+                    }
+                    MenuRow("Sayfaları Düzenle", ink, rowH, leading = { GlyphIcon(Glyph.Grid, ink, u * 22f) }) {
+                        plusMenu = false; pagesEditor = true
+                    }
+                    MenuRow("Seç", ink, rowH, leading = { GlyphIcon(Glyph.Check, ink, u * 22f) }) {
+                        plusMenu = false; selection.start()
                     }
                     MenuRow("Ayarlar", ink, rowH, padBottom = u * 6f, leading = { GlyphIcon(Glyph.Gear, ink, u * 22f) }) {
                         plusMenu = false; openSettings()
@@ -1422,7 +1458,7 @@ fun HomeScreen(
             enter = scaleIn(motion.bouncy(), initialScale = 0.4f, transformOrigin = TransformOrigin(1f, 0f)) + fadeIn(motion.tween(160)),
             exit = scaleOut(motion.tween(160), targetScale = 0.6f, transformOrigin = TransformOrigin(1f, 0f)) + fadeOut(motion.tween(140)),
         ) {
-            GlassButton("Bitti", settings.glassStrength, btnH) { editMode = false }
+            GlassButton("", settings.glassStrength, btnH, glyph = Glyph.Check, width = LocalPt.current * 63f) { editMode = false }
         }
         // Sayfaları Düzenle (iOS): önizlemeler, gizle/göster, sırala.
         homeMetrics?.let { hm ->
@@ -1549,7 +1585,12 @@ fun HomeScreen(
 }
 
 @Composable
-internal fun GlassButton(text: String, strength: Float, height: Dp = 30.dp, onClick: () -> Unit) {
+internal fun GlassButton(
+    text: String, strength: Float, height: Dp = 30.dp,
+    /** iOS 26 düzenleme düğmeleri: yazı yerine simge (✓, kalem) ve sabit genişlik. */
+    glyph: Glyph? = null, width: Dp? = null,
+    onClick: () -> Unit,
+) {
     Box(Modifier.height(height), contentAlignment = Alignment.Center) {
     // "Ara" hapı ve dock ile aynı cam: arkadaki duvar kâğıdını büker. Önceden arkasındaki ekran içeriğini
     // bulanıklaştırıyordu; düzenleme modunda sayfa kayarken bütün içerik her karede ayrıca kaydedilip
@@ -1557,13 +1598,14 @@ internal fun GlassButton(text: String, strength: Float, height: Dp = 30.dp, onCl
     Box(
         Modifier
             .height(height)
-            .liquidGlass(CircleShape, strength, 6.dp)
+            .then(if (width != null) Modifier.width(width) else Modifier)
+            .liquidGlass(CircleShape, strength, 0.dp, ios = true, brightRim = true)
             .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp),
+            .padding(horizontal = if (width != null) 0.dp else 15.dp),
         contentAlignment = Alignment.Center,
     ) {
         val st = LocalLauncherSettings.current
-        Text(
+        if (glyph != null) GlyphIcon(glyph, ink(Color.White), height * 0.62f) else Text(
             text, color = ink(Color.White), fontSize = st.editButtonTextSize.sp, fontWeight = fontWeightOf(st.editButtonWeight),
             style = LocalTextStyle.current.copy(shadow = IosTextShadow),
         )
@@ -1779,4 +1821,32 @@ object ReturnDiag {
     @Volatile var onResume = ""
     fun text(): String = listOf("kaynak: $source", dev.glass.launcher.RecentsTracker.lastDiag, onStart, onResume)
         .filter { it.isNotBlank() }.joinToString("; ")
+}
+
+
+/**
+ * iOS 26 düzenleme modunda "Ara" hapının yerindeki sayfa noktaları (iDroid: cam hap, noktalar 8 px, aralık 11 px;
+ * geçerli sayfa beyaz, diğerleri yarı saydam). Dokununca Sayfaları Düzenle açılır.
+ */
+@Composable
+private fun PageDotsPill(count: Int, current: Int, height: Dp, strength: Float, onClick: () -> Unit) {
+    val u = LocalPt.current
+    val n = count.coerceAtLeast(1)
+    Row(
+        Modifier
+            .height(height)
+            .liquidGlass(CircleShape, strength, 0.dp, ios = true, brightRim = true)
+            .clickable(onClick = onClick)
+            .padding(horizontal = u * 15f),
+        horizontalArrangement = Arrangement.spacedBy(u * 7.5f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(n) { i ->
+            Box(
+                Modifier.size(u * 5.4f).background(
+                    if (i == current) ink(Color.White) else ink(Color.White).copy(alpha = 0.45f), CircleShape,
+                )
+            )
+        }
+    }
 }

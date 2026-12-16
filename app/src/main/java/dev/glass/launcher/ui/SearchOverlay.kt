@@ -219,7 +219,7 @@ fun SearchOverlay(
             // Başlık + sağda iOS'taki "Show More" gibi 4 ↔ 8 öneri geçişi (aşağı/yukarı çekmeyle aynı ayar).
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Öneriler", color = ink(Color(0xCCFFFFFF)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    "Siri Önerileri", color = ink(Color(0xCCFFFFFF)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     fontFamily = AppFont, modifier = Modifier.padding(start = 6.dp).weight(1f),
                 )
                 if (suggestions.size > 4) {
@@ -326,7 +326,7 @@ fun SearchOverlay(
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text("Ara", color = ink(Color(0xD9FFFFFF)), fontSize = fieldSize, fontFamily = AppFont,
+                            if (query.isEmpty()) Text("Arayın", color = ink(Color(0xD9FFFFFF)), fontSize = fieldSize, fontFamily = AppFont,
                                 style = TextStyle(shadow = SearchTextShadow))
                             inner()
                         }

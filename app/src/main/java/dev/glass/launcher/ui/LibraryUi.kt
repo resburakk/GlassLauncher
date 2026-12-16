@@ -183,13 +183,14 @@ fun LibraryPage(
     // Kenar boşluğu arama çubuğu ve kartlara ayrı verilir: arama listesi (iOS gibi) ekran kenarına kadar uzanır,
     // sağdaki harf dizini kenara yakın durur.
     Column(Modifier.fillMaxSize().padding(start = landL, end = landR).nestedScroll(pullDown)) {
-        Row(Modifier.padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        // iDroid ölçümü: çubuk 516 × 70 px (≈ 350 × 47,5 u), kenarlardan 38 px (≈ 25,8 u); belirgin ince parlak kenar.
+        Row(Modifier.padding(horizontal = u * 25.8f), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
-                    .height(LocalPt.current * 43f)
+                    .height(LocalPt.current * 47.5f)
                     // Buzlu (bulanık) cam, gölgesiz: şeffaf cam stilinde arkada net/pikselli duvar kâğıdı görünüyordu.
-                    .liquidGlass(CircleShape, strength, 0.dp, overlay = true)
+                    .liquidGlass(CircleShape, strength, 0.dp, overlay = true, brightRim = true)
                     .clickable(remember { MutableInteractionSource() }, null) { searching = true }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -230,7 +231,7 @@ fun LibraryPage(
             if (searching) {
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "İptal", color = ink(Color.White), fontSize = 16.sp,
+                    "Vazgeç", color = ink(Color.White), fontSize = 16.sp,
                     modifier = Modifier.clickable { endSearch() }.padding(vertical = 8.dp),
                 )
             }
@@ -416,9 +417,10 @@ private fun LibrarySearchList(
     // Arama metni değişince sonuçlar en üstten gösterilir.
     LaunchedEffect(query) { runCatching { listState.scrollToItem(0) } }
 
-    val icon = u * 43f
-    val rowH = u * 66f
-    val textGap = u * 15.6f
+    // iDroid ölçümü: simge 69 px (46,9 u), satır adımı 105 px (71,3 u), simge solda 26,5 u, simge–yazı arası 17 u.
+    val icon = u * 46.9f
+    val rowH = u * 71.3f
+    val textGap = u * 17f
     val showIndex = query.isBlank() && starts.size > 1
     val sepColor = ink(Color(0x2EFFFFFF))
 
@@ -433,21 +435,17 @@ private fun LibrarySearchList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().edgeFade(top = 10.dp, bottom = 22.dp),
-            contentPadding = PaddingValues(start = u * 27f, end = if (showIndex) u * 28f else side, top = 4.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = u * 26.5f, end = if (showIndex) u * 28f else side, top = 4.dp, bottom = 8.dp),
         ) {
             sections.forEach { (letter, apps) ->
                 if (letter.isNotEmpty()) {
                     // Sade harf başlığı (iOS gibi): ayrı bir bant/çubuk yok.
-                    item(key = "h:$letter") {
-                        Text(
-                            letter, color = ink(Color(0x99FFFFFF)), fontSize = (u.value * 13f).sp, fontWeight = FontWeight.SemiBold,
-                            fontFamily = AppFont,
-                            modifier = Modifier.fillMaxWidth().padding(start = u * 4f, top = u * 12f, bottom = u * 2f),
-                        )
-                    }
+                    // iOS 26 listesinde harf başlığı görünmez (iDroid); yalnızca dizinden atlama için boş bir işaret.
+                    item(key = "h:$letter") { Spacer(Modifier.height(0.dp)) }
                 }
                 itemsIndexed(apps, key = { _, a -> "a:${a.key}" }) { i, app ->
-                    val last = i == apps.size - 1
+                    // Başlıklar gizli olduğundan ayırıcı yalnızca listenin en son satırında yok.
+                    val last = i == apps.size - 1 && letter == sections.last().first
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -588,7 +586,9 @@ private fun AlphabetIndex(modifier: Modifier, onPick: (Char) -> Unit) {
         ) {
             IndexLetters.forEachIndexed { li, l ->
                 Box(Modifier.height(cell), contentAlignment = Alignment.Center) {
-                    Text(l, color = if (li == active) ink(Color.White) else ink(Color(0xE6FFFFFF)), fontSize = font, fontWeight = FontWeight.SemiBold, fontFamily = AppFont, maxLines = 1)
+                    // iOS: yer daraldığında (klavye açıkken) harflerin arası noktayla kısaltılır (A • C • D …).
+                    val squeezed = cell < u * 9.5f
+                    Text(if (squeezed && li % 2 == 1 && li != n - 1) "•" else l, color = if (li == active) ink(Color.White) else ink(Color(0xE6FFFFFF)), fontSize = font, fontWeight = FontWeight.SemiBold, fontFamily = AppFont, maxLines = 1)
                 }
             }
         }

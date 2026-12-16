@@ -288,6 +288,13 @@ fun FolderOverlay(
         }
         Box(Modifier.fillMaxSize().drawBehind { if (fullDamageTick >= 0) drawRect(Color.Transparent) })
 
+        // iOS: klasör adı panel büyüyüp yerine oturduktan sonra yavaşça belirir.
+        val titleIn = remember { androidx.compose.animation.core.Animatable(0f) }
+        val titleSpeed = LocalMotion.current.speed.coerceAtLeast(0.1f)
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay((240 / titleSpeed).toLong())
+            titleIn.animateTo(1f, androidx.compose.animation.core.tween((220 / titleSpeed).toInt()))
+        }
         // Panel ekranın TAM ortasında (üstten/alttan eşit); ad, panelin hemen üstüne yerleşir.
         Layout(content = {
         // Klasör adı panelin ÜSTÜNDE, iOS'taki gibi büyük ve kalın; dokununca düzenlenir.
@@ -296,11 +303,18 @@ fun FolderOverlay(
             onValueChange = { name = it.take(30) },
             singleLine = true,
             // Açık klasörün adı, klasörün dışındaki etiketle aynı stilde.
-            textStyle = CellLabelStyle.copy(fontSize = (settings.openFolderTitleSize * u.value).sp).onWallpaper(),
+            // iOS 26 (iDroid ölçümü): başlık kalın, büyük (≈34 u) ve panelin sol iç kenarına yaslı (panel kenarından
+            // 22 u içeride); panel yerine oturduktan sonra belirir.
+            textStyle = CellLabelStyle.copy(
+                fontSize = (settings.openFolderTitleSize * u.value).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                letterSpacing = 0.sp,
+            ).onWallpaper(),
             cursorBrush = SolidColor(ink(Color.White)),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-            modifier = Modifier.width(panelW),
+            modifier = Modifier.width(panelW).padding(start = u * 22f).graphicsLayer { alpha = titleIn.value },
         )
         val clearGlass = LocalGlass.current.clear
         val panelCorner = (u * settings.folderCorner).coerceAtMost(panelW / 2f)
@@ -478,7 +492,8 @@ fun FolderOverlay(
             val loose = c.copy(minWidth = 0, minHeight = 0)
             val title = ms[0].measure(loose)
             val panel = ms[1].measure(loose)
-            val gap = (u * 22f).roundToPx()
+            // iOS ölçümü: başlığın taban çizgisi panelin üst kenarından ≈36 u yukarıda.
+            val gap = (u * 28f).roundToPx()
             layout(c.maxWidth, c.maxHeight) {
                 val px = (c.maxWidth - panel.width) / 2
                 val py = (c.maxHeight - panel.height) / 2
@@ -489,7 +504,7 @@ fun FolderOverlay(
                     // ortasına, ilk simge satırı hizasına yerleşir (alan ortalı yazıyla panel genişliğinde).
                     title.place(px / 2 - title.width / 2, py + (u * 40f).roundToPx())
                 } else {
-                    title.place((c.maxWidth - title.width) / 2, above.coerceAtLeast(0))
+                    title.place(px, above.coerceAtLeast(0))
                 }
             }
         }

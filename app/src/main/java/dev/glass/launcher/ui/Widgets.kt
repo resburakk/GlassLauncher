@@ -158,7 +158,8 @@ private fun WidgetBodyInner(w: WidgetItem, vm: LauncherViewModel, width: Dp, hei
                 val bg = when {
                     // Hava durumu: zemini WeatherBackdrop çizer (hava türü ve gün evresine göre sahne).
                     weather -> SolidColor(Color.Transparent)
-                    fill == 1 -> SolidColor(Color.White)
+                    // iDroid ölçümü: iOS 26 açık widget zemini düz açık gri (235, 235, 235), saf beyaz değil.
+                    fill == 1 -> SolidColor(Color(0xFFEBEBEB))
                     else -> SolidColor(Color(0xFF1C1C1E))
                 }
                 // Uygulama Önerileri her görünümde Fotoğraf widget'ıyla AYNI saf Liquid Glass zeminde: önceden renkli
@@ -289,23 +290,18 @@ private fun CalendarWidget(w: WidgetItem) {
     val today = now.toLocalDate()
     val ink = LocalWidgetInk.current
     if (w.spanX < 4 && w.spanY < 4) {
-        // iOS 26: beyaz takvim widget'ının alt kenarına doğru yumuşak gri gölge (derinlik).
-        if (ink.primary.red < 0.5f) Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.06f))
-            )
-        )
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
+        // iDroid ölçümü (aynı duvar kâğıdı, 3× büyütme): zemin düz (alt gölge yok); gün adı ≈%70 boyda ve yarı kalın,
+        // yazılar 2,4 px daha sağda başlar; gün rakamı ≈%89 boyda, normal kalınlıkta ve 12 px daha yukarıda;
+        // etkinlik satırı 5 px daha yukarıda.
+        Column(Modifier.fillMaxSize().padding(start = 17.6.dp, end = 16.dp, top = 15.dp, bottom = 16.dp)) {
             Text(
                 today.dayOfWeek.getDisplayName(TextStyle.FULL, TR).uppercase(TR),
-                color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                color = Red, fontSize = 9.3.sp, fontWeight = FontWeight.SemiBold, lineHeight = 11.sp,
             )
-            // Gün rakamı iOS 26 ölçüsünde (ekran görüntüsüyle karşılaştırıldı: önceden 44 ince, ~%35 büyüktü).
-            Text("${today.dayOfMonth}", color = ink.primary, fontSize = 34.sp, fontWeight = FontWeight.Medium, lineHeight = 38.sp)
-            // iOS gibi: etkinlik satırı widget'ın ortasında (altta değil); sıradaki etkinlik, yoksa "Bugün etkinlik yok".
+            Text("${today.dayOfMonth}", color = ink.primary, fontSize = 31.sp, fontWeight = FontWeight.Normal, lineHeight = 34.sp)
             Spacer(Modifier.weight(0.8f))
             CalendarNextLine(today, ink.primary, ink.secondary)
-            Spacer(Modifier.weight(1.2f))
+            Spacer(Modifier.weight(1.45f))
         }
     } else {
         MonthGrid(today, Modifier.fillMaxSize().padding(14.dp))
@@ -534,7 +530,7 @@ private fun CalendarNextLine(today: LocalDate, primary: Color, secondary: Color)
     }
     val e = next
     if (e == null) {
-        Text("Bugün etkinlik yok", color = secondary, fontSize = 13.sp, maxLines = 2)
+        Text("Bugün Etkinlik Yok", color = secondary, fontSize = 13.sp, maxLines = 2)
     } else {
         Column {
             Text(e.title.ifBlank { "Etkinlik" }, color = primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,

@@ -10,6 +10,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -340,6 +343,8 @@ internal fun DraggableCell(
     selected: Boolean? = null,
     /** Toplu sürüklemede seçili diğer simgeler yerinde gizlenir (hayalette birlikte taşınır). */
     hidden: Boolean = false,
+    /** Düzenleme modunda sol üstteki "–" rozeti (iOS 26); dokununca kaldırma onayı. null: rozet yok. */
+    onRemove: ((MenuRequest) -> Unit)? = null,
     iconContent: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -428,6 +433,10 @@ internal fun DraggableCell(
                         selected, icon * 0.36f,
                         Modifier.align(Alignment.BottomEnd).offset(x = icon * 0.08f, y = icon * 0.08f),
                     )
+                } else if (edit && onRemove != null) {
+                    MinusBadge(icon) {
+                        onRemove(MenuRequest(itemId, place, target.iconRect, target.cellRect, icon, confirm = true))
+                    }
                 }
             }
             if (showLabel) {
@@ -632,3 +641,25 @@ internal fun Modifier.cachedLayer(on: Boolean, margin: androidx.compose.ui.unit.
             val p = m.measure(c.offset(-mp * 2, -mp * 2))
             layout(p.width + mp * 2, p.height + mp * 2) { p.place(mp, mp) }
         }
+
+
+/**
+ * iOS 26 düzenleme modu "–" rozeti (iDroid ölçümü: çap simgenin %30'u ≈ 28 px, merkezi simgenin sol üst köşesinin
+ * 1 px sağında ve 5 px altında; açık gri cam daire, koyu eksi çizgisi).
+ */
+@Composable
+internal fun MinusBadge(icon: Dp, onClick: () -> Unit) {
+    val d = icon * 0.30f
+    Box(
+        Modifier
+            .offset(x = -d / 2f + icon * 0.01f, y = -d / 2f + icon * 0.055f)
+            .size(d)
+            .shadow(2.dp, CircleShape)
+            .background(Color(0xFFC7C7CC).copy(alpha = 0.92f), CircleShape)
+            .border(0.6.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(width = d * 0.46f, height = d * 0.1f).background(Color(0xFF1C1C1E), RoundedCornerShape(50)))
+    }
+}
