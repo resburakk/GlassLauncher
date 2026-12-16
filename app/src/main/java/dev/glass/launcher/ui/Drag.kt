@@ -569,6 +569,8 @@ internal fun WidgetCell(
     widgetLabel: String = "Widget",
     /** Dokununca (düzenleme modu dışında): launcher widget'larında ilgili uygulamayı açar. */
     onClick: ((Rect) -> Unit)? = null,
+    /** Düzenleme modunda sol üstteki "–" rozeti (iOS 26 widget'larında da var). */
+    onRemove: ((MenuRequest) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -616,7 +618,16 @@ internal fun WidgetCell(
                 if (onClick != null && !edit) Modifier.clickable(interactionSource = interaction, indication = null, onClickLabel = "Aç") { onClick(target.cellRect) }
                 else Modifier
             )
-    ) { content() }
+    ) {
+        content()
+        // iOS rozeti widget'ın sol üst köşesinde, simgelerdekiyle aynı boyda (simge boyuna göre).
+        if (edit && onRemove != null) {
+            val iconSize = LocalHomeMetrics.current?.icon ?: 60.dp
+            Box(Modifier.align(Alignment.TopStart).offset(x = iconSize * 0.06f, y = iconSize * 0.02f)) {
+                MinusBadge(iconSize) { onRemove(MenuRequest(id, CellPlace.Grid, target.cellRect, target.cellRect, 0.dp, confirm = true)) }
+            }
+        }
+    }
 }
 
 
